@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>traceroute ― パケットの通り道を、見る｜情報Ⅰ ネットワーク実習（HTML単体版）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=M+PLUS+1+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F4F5F1; --panel:#FFFFFF;
+  --ink:#15252A; --ink2:#465A5E; --quiet:#7E8F8F;
+  --rule:#D5DBD5; --rule2:#B7C0B7;
+  --signal:#C8442A; --signal-s:#F6E1DB;
+  --teal:#0F6E63; --teal-s:#DCEDE8;
+  --amber:#B0741F; --amber-s:#F6EAD3;
+  --mono:'M PLUS 1 Code',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:'Zen Kaku Gothic New','Hiragino Sans','Yu Gothic','Meiryo',sans-serif;
+  --mincho:'Shippori Mincho B1','Hiragino Mincho ProN','Yu Mincho',serif;
+  --w:1180px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.75;
+  background-color:var(--paper);
+  background-image:linear-gradient(rgba(21,37,42,.045) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(21,37,42,.045) 1px,transparent 1px);
+  background-size:28px 28px;background-position:center top;
+}
+h1,h2,h3{margin:0;font-weight:700;line-height:1.35}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 32px}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--rule2);background:rgba(244,245,241,.9);backdrop-filter:blur(6px);position:sticky;top:0;z-index:40}
+.mast-in{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:13px 32px 12px}
+.eyebrow{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--quiet)}
+.masthead h1{font-family:var(--mincho);font-size:clamp(17px,2vw,21px)}
+.masthead h1 em{font-style:normal;color:var(--signal)}
+.mast-right{display:flex;align-items:center;gap:14px}
+.onlyhtml{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;border:1px solid var(--rule2);padding:2px 7px;color:var(--quiet);white-space:nowrap}
+.status{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--quiet);transition:background .2s}
+.dot.run{background:var(--signal);animation:pulse 1.1s infinite}
+.dot.ok{background:var(--teal)}
+.dot.err{background:var(--amber)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ---------- query ---------- */
+.query{padding:40px 0 24px;border-bottom:1px solid var(--rule)}
+.q-grid{display:grid;grid-template-columns:1fr 322px;gap:44px;align-items:start}
+label.lbl{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--quiet);margin-bottom:9px}
+.field{display:flex;border:1.5px solid var(--ink);background:var(--panel);align-items:stretch}
+.field input{flex:1;border:0;background:transparent;padding:15px 16px;font-family:var(--mono);font-size:17px;min-width:0}
+.field input:focus{outline:none;background:#fffdf8}
+.field .pfx{display:grid;place-items:center;padding:0 4px 0 14px;font-family:var(--mono);color:var(--signal);font-size:15px}
+.btn{border:0;background:var(--ink);color:var(--paper);padding:0 24px;font-weight:700;font-size:14.5px;letter-spacing:.04em;cursor:pointer;transition:background .15s;white-space:nowrap}
+.btn:hover{background:var(--signal)}
+.btn:disabled{background:var(--rule2);cursor:progress;color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule2);font-weight:500;font-size:12px;padding:7px 12px}
+.btn.ghost:hover{border-color:var(--signal);color:var(--signal);background:transparent}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.presets span{font-family:var(--mono);font-size:10.5px;color:var(--quiet);margin-right:4px}
+.presets button{border:1px solid var(--rule2);background:transparent;padding:4px 9px;font-family:var(--mono);font-size:11px;cursor:pointer;color:var(--ink2)}
+.presets button:hover{border-color:var(--signal);color:var(--signal)}
+.q-note{font-size:12.5px;color:var(--ink2);line-height:1.85;border-left:2px solid var(--signal);padding-left:14px}
+.q-note b{color:var(--ink)}
+.q-note .tiny{font-family:var(--mono);font-size:10px;color:var(--quiet);display:block;margin-top:8px;letter-spacing:.02em}
+.opts{display:flex;gap:18px;margin-top:16px;flex-wrap:wrap}
+.opts label{font-family:var(--mono);font-size:10.5px;color:var(--quiet);letter-spacing:.1em;display:block;margin-bottom:3px}
+.opts select{border:1px solid var(--rule2);background:var(--panel);padding:5px 8px;font-family:var(--mono);font-size:12px}
+.opts-note{margin-top:11px;font-size:11.5px;color:var(--ink2);line-height:1.75;border-left:2px solid var(--rule2);padding-left:10px}
+.opts-note b{color:var(--ink)}
+
+/* ---------- section furniture ---------- */
+.sec{padding:32px 0 8px;border-bottom:1px solid var(--rule);scroll-margin-top:72px}
+.sec-last{padding-bottom:48px;border-bottom:0}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.sec-head .num{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--signal);font-weight:600}
+.sec-head h2{font-family:var(--mincho);font-size:19px}
+.sec-head .hint{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--quiet);letter-spacing:.12em;text-transform:uppercase}
+
+/* ---------- DNS ---------- */
+.dnsline{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-family:var(--mono);font-size:13px}
+.dnschip{border:1px solid var(--rule2);background:var(--panel);padding:7px 11px;display:flex;gap:8px;align-items:baseline;transition:opacity .2s}
+.dnschip small{font-size:9.5px;letter-spacing:.12em;color:var(--quiet);text-transform:uppercase}
+.dnschip.ip{border-color:var(--teal);color:var(--teal);font-weight:600}
+.dnschip.q{border-color:var(--signal);color:var(--signal);font-weight:600}
+.arw{color:var(--quiet);font-size:12px}
+.dnsmeta{margin-top:10px;font-family:var(--mono);font-size:10.5px;color:var(--quiet);letter-spacing:.02em;line-height:2}
+.dnsmeta b{color:var(--ink2);font-weight:600}
+.rttbar2{display:inline-flex;gap:2px;align-items:flex-end;height:10px;vertical-align:-1px;margin:0 2px}
+
+/* ---------- 経路 source switch ---------- */
+.srcbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--ink);background:var(--panel)}
+.seg button{border:0;background:transparent;padding:6px 14px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;cursor:pointer;color:var(--ink2);border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.locsel{display:inline-flex;align-items:center;gap:6px}
+.locsel .lbl-inline{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--quiet)}
+.locsel select{border:1px solid var(--rule2);background:var(--panel);padding:4px 6px;font-family:var(--mono);font-size:11.5px}
+.srcnote{font-family:var(--mono);font-size:10px;color:var(--quiet);letter-spacing:.03em}
+.pastebox{border:1px solid var(--rule);background:var(--panel);padding:16px;margin-bottom:16px}
+.pastebox .row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.pastebox textarea{flex:1;min-width:260px;min-height:118px;border:1px solid var(--rule2);padding:10px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.7;resize:vertical;background:#FCFDFB}
+.pastebox .side{display:flex;flex-direction:column;gap:8px;flex:0 0 148px}
+
+/* ---------- 実測記録ライブラリ ---------- */
+.libpanel{display:none;border:1px solid var(--rule);background:var(--panel);margin-bottom:16px}
+.libpanel.show{display:block}
+.libgrid{display:grid;grid-template-columns:262px 1fr;min-height:236px}
+.liblist{border-right:1px solid var(--rule);padding:8px;display:flex;flex-direction:column;gap:2px;background:#FBFCFA}
+.libitem{border:0;background:transparent;text-align:left;padding:8px 10px;cursor:pointer;display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center;border-left:2px solid transparent}
+.libitem:hover{background:#F1F4EF}
+.libitem[aria-selected="true"]{background:var(--teal-s);border-left-color:var(--teal)}
+.libitem .cc{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;border:1px solid var(--rule2);padding:2px 0;text-align:center;color:var(--ink2)}
+.libitem[aria-selected="true"] .cc{border-color:var(--teal);color:var(--teal)}
+.libitem .nm{font-size:12.5px;font-weight:600;line-height:1.35}
+.libitem .nm span{display:block;font-family:var(--mono);font-size:10px;color:var(--quiet);font-weight:400;margin-top:1px}
+.libview{padding:14px 16px;display:flex;flex-direction:column;min-width:0}
+.libhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
+.libtitle{font-family:var(--mono);font-size:13px;font-weight:600}
+.libsub{font-size:11.5px;color:var(--quiet);margin-top:2px}
+.libacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.libacts select{border:1px solid var(--rule2);background:var(--panel);padding:5px 6px;font-family:var(--mono);font-size:11px}
+.expnote{margin-top:6px;font-family:var(--mono);font-size:10px;color:var(--teal)}
+.libtext{margin:0;flex:1;background:var(--ink);color:#E9EFEC;padding:12px 14px;font-family:var(--mono);font-size:11px;line-height:1.75;overflow:auto;max-height:340px;min-height:150px;white-space:pre;tab-size:2;scrollbar-width:thin;scrollbar-color:#5B6B6D var(--ink)}
+.libtext::-webkit-scrollbar{width:8px;height:8px}
+.libtext::-webkit-scrollbar-thumb{background:#5B6B6D}
+.libtext:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
+.libfoot{margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--quiet);line-height:1.8;word-break:break-all}
+.libfoot a{color:var(--teal)}
+.cmpbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.filebtn{display:inline-flex;align-items:center;border:1px solid var(--ink);background:var(--ink);color:var(--paper);padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;letter-spacing:.02em}
+.filebtn:hover{background:var(--signal);border-color:var(--signal)}
+.filebtn input{display:none}
+.cmpnote{font-family:var(--mono);font-size:10px;color:var(--quiet)}
+.cmpdrop{border:1.5px dashed var(--rule2);background:rgba(255,255,255,.5);padding:18px;text-align:center;margin-bottom:14px;transition:border-color .15s,background .15s}
+.cmpdrop.hide{display:none}
+.cmpdrop.over{border-color:var(--signal);background:var(--signal-s)}
+.cmpdrop .dropinner b{display:block;font-size:13px}
+.cmpdrop .dropinner span{display:block;font-family:var(--mono);font-size:10.5px;color:var(--quiet);margin-top:4px}
+table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--panel);border:1px solid var(--rule)}
+table.cmp th{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--quiet);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--ink);font-weight:600;white-space:nowrap;background:#FBFCFA}
+table.cmp td{padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:middle}
+table.cmp tr:last-child td{border-bottom:0}
+table.cmp tbody tr:hover{background:#FBFAF5}
+table.cmp .c-lab input{width:100%;min-width:104px;border:1px solid transparent;background:transparent;padding:3px 4px;font-size:12.5px;font-weight:700}
+table.cmp .c-lab input:hover{border-color:var(--rule)}
+table.cmp .c-lab input:focus{border-color:var(--ink);background:#fffdf8;outline:none}
+table.cmp .num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+table.cmp .best{color:var(--teal);font-weight:700}
+table.cmp .worst{color:var(--amber)}
+table.cmp .bar{width:64px;background:var(--rule);height:6px;position:relative;display:inline-block;vertical-align:middle;margin-left:6px}
+table.cmp .c-place{line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+table.cmp .bar i{position:absolute;inset:0 auto 0 0;background:var(--teal)}
+table.cmp .bar i.slow{background:var(--amber)}
+table.cmp .path{font-size:10.5px;color:var(--ink2);line-height:1.5;max-width:250px}
+table.cmp .badge{font-family:var(--mono);font-size:9px;border:1px solid currentColor;padding:1px 5px;letter-spacing:.04em;white-space:nowrap;display:inline-block}
+table.cmp .ok{color:var(--teal)}
+table.cmp .ng{color:var(--amber)}
+table.cmp .go{border:1px solid var(--rule2);background:transparent;padding:3px 9px;font-family:var(--mono);font-size:10.5px;cursor:pointer;white-space:nowrap}
+table.cmp .go:hover{border-color:var(--signal);color:var(--signal)}
+.cmpfoot{font-family:var(--mono);font-size:10.5px;color:var(--quiet);margin-top:9px;line-height:1.8}
+.cmpfoot b{color:var(--ink2)}
+.libclear{border:0;background:none;padding:0;font-family:var(--mono);font-size:10px;color:var(--signal);cursor:pointer;text-decoration:underline}
+@media(max-width:760px){.libgrid{grid-template-columns:1fr}.liblist{border-right:0;border-bottom:1px solid var(--rule);max-height:190px;overflow:auto}}
+.pastehint{font-size:11.5px;color:var(--ink2);line-height:1.75;margin-top:10px}
+.pastehint b{color:var(--ink)}
+.pastehint code{font-family:var(--mono);font-size:11px;background:var(--teal-s);padding:1px 5px;color:var(--teal)}
+
+/* ---------- runway ---------- */
+.runway{position:relative;background:var(--panel);border:1px solid var(--rule);overflow-x:auto;overflow-y:hidden;padding:22px 0 8px;scrollbar-width:thin;scrollbar-color:var(--rule2) transparent;transition:box-shadow .25s}
+.runway.flash{box-shadow:inset 0 0 0 2px var(--signal)}
+.runway::-webkit-scrollbar{height:7px}
+.runway::-webkit-scrollbar-thumb{background:var(--rule2)}
+.lane{position:relative;display:flex;align-items:flex-start;min-width:100%;padding:0 26px}
+.lane::before{content:'';position:absolute;left:0;right:0;top:52px;border-top:1.5px dashed var(--rule2)}
+.gate{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;flex:0 0 124px;width:124px;overflow:hidden;padding:0 2px}
+.gate.origin,.gate.dest{flex:0 0 136px;width:136px}
+.gate .rtt{height:17px;line-height:17px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--ink2);white-space:nowrap;transition:opacity .3s;font-variant-numeric:tabular-nums}
+.gate .rtt.none{color:var(--amber)}
+.gate .rttbar{width:58px;height:4px;background:var(--rule);margin:4px 0 9px;position:relative}
+.gate .rttbar i{position:absolute;inset:0 auto 0 0;background:var(--teal);width:0;transition:width .5s}
+.gate .node{width:31px;height:31px;border-radius:50%;border:1.5px solid var(--ink);background:var(--paper);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;transition:background .25s,border-color .25s,box-shadow .25s,transform .25s}
+.gate .ip{font-family:var(--mono);font-size:10.5px;margin-top:9px;letter-spacing:-.01em;word-break:break-all;line-height:1.35;transition:opacity .3s;max-width:100%}
+.gate .role{font-size:10px;color:#5F7073;margin-top:4px;line-height:1.35;transition:opacity .3s;max-width:100%;overflow-wrap:anywhere}
+.gate.hop.pending .node{border-style:dashed;border-color:var(--rule2);color:var(--quiet);background:transparent}
+.gate.hop.pending .ip,.gate.hop.pending .role,.gate.hop.pending .rtt{opacity:0}
+.gate.hop.pending .rttbar{opacity:.3}
+.gate.hop.timeout .node{border-style:dashed;border-color:var(--amber);color:var(--amber);background:var(--amber-s)}
+.gate.hop.timeout .ip{color:var(--amber)}
+.gate.hop.reached .node{border-color:var(--teal);background:var(--teal);color:#fff}
+.gate.hop.on .node{border-color:var(--signal);box-shadow:0 0 0 5px var(--signal-s)}
+.gate.hop.on.reached .node{border-color:var(--teal);box-shadow:0 0 0 5px var(--teal-s)}
+.gate.origin .node,.gate.dest .node{border-radius:3px}
+.gate.dest .node{width:33px;height:33px;background:var(--teal);border-color:var(--teal);color:#fff}
+.gate.dest .ip{font-weight:600;color:var(--teal)}
+.gate.dest.on .node{box-shadow:0 0 0 5px var(--teal-s)}
+.gap{flex:1 1 auto;min-width:0;display:flex;align-items:flex-start;justify-content:center;padding-top:33px}
+.gap span{font-family:var(--mono);font-size:10.5px;color:var(--quiet);letter-spacing:.06em;white-space:nowrap;border-bottom:1px dashed var(--rule2);padding-bottom:2px}
+.packet{position:absolute;top:45px;left:0;width:14px;height:14px;background:var(--signal);z-index:5;opacity:0}
+.packet::after{content:'';position:absolute;inset:-5px;border:1px solid var(--signal);opacity:.35}
+@keyframes ping{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.6);opacity:0}}
+.pulse{position:absolute;width:31px;height:31px;border-radius:50%;border:2px solid var(--signal);left:0;top:0;z-index:4;pointer-events:none;animation:ping .62s ease-out forwards}
+
+.runway-foot{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
+.foot-left{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hud{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;background:var(--ink);color:var(--paper);padding:3px 9px;white-space:nowrap}
+.hud b{color:#F2A793;font-weight:600;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:13px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--quiet)}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px}
+.lg-hop{background:var(--panel);border:1.5px solid var(--ink);border-radius:50%}
+.lg-to{background:var(--amber-s);border:1.5px dashed var(--amber);border-radius:50%}
+.lg-re{background:var(--teal);border-radius:50%}
+.lg-pk{background:var(--signal)}
+.readout{font-family:var(--mono);font-size:11px;color:var(--ink2);text-align:right;letter-spacing:.02em;line-height:1.9}
+.readout b{color:var(--signal)}
+
+/* ---------- table ---------- */
+table.hops{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);border:1px solid var(--rule)}
+table.hops th{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--quiet);text-transform:uppercase;text-align:left;padding:9px 12px;border-bottom:1.5px solid var(--ink);font-weight:600;white-space:nowrap}
+table.hops td{padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:middle}
+table.hops tr:last-child td{border-bottom:0}
+table.hops tbody tr{animation:fadein .3s ease-out}
+@keyframes fadein{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+table.hops .c-ttl{font-family:var(--mono);font-weight:600;width:46px;color:var(--quiet)}
+table.hops .c-ip{font-family:var(--mono);font-size:12.5px}
+table.hops .c-rtt{font-family:var(--mono);font-size:11.5px;white-space:nowrap;width:136px}
+table.hops .c-org{font-size:12px;color:var(--ink2)}
+table.hops .c-role{font-size:11.5px;color:var(--quiet);white-space:nowrap}
+.probes{display:inline-flex;gap:3px;align-items:flex-end;height:14px;margin-right:8px;vertical-align:-2px}
+.probes i{width:5px;background:var(--teal);display:block;min-height:2px}
+.probes i.miss{background:var(--rule2);height:2px!important}
+.tag{display:inline-block;font-family:var(--mono);font-size:9.5px;padding:1px 5px;border:1px solid currentColor;letter-spacing:.06em}
+.tag.to{color:var(--amber)}
+.tag.ok{color:var(--teal)}
+.empty{padding:32px;text-align:center;font-size:13px;color:var(--quiet);border:1px dashed var(--rule2);background:rgba(255,255,255,.55)}
+
+/* ---------- explainer ---------- */
+.explain{display:grid;grid-template-columns:1fr 1.06fr;gap:46px;align-items:start}
+.ttl-demo{border:1px solid var(--rule);background:var(--panel);padding:20px 22px}
+.ttl-row{display:flex;align-items:center;gap:0;font-family:var(--mono);font-size:11.5px;padding:10px 0;border-bottom:1px dashed var(--rule)}
+.ttl-row:last-child{border-bottom:0}
+.ttl-row .ttl-lab{width:70px;color:var(--ink2);font-weight:600;flex:none}
+.ttl-row .pkt{width:10px;height:10px;background:var(--signal);flex:none;margin-right:8px}
+.ttl-row .mini{width:24px;height:24px;border-radius:50%;border:1.2px solid var(--ink);display:grid;place-items:center;font-size:9.5px;margin-right:5px;flex:none;background:var(--paper)}
+.ttl-row .mini.x{border-style:dashed;border-color:var(--amber);color:var(--amber);background:var(--amber-s)}
+.ttl-row .mini.f{border-color:var(--teal);background:var(--teal);color:#fff}
+.ttl-row .back{margin-left:auto;color:var(--amber);font-size:10.5px;white-space:nowrap}
+.ttl-row .back.ok{color:var(--teal)}
+.explain p{font-size:13.5px;line-height:1.95;color:var(--ink2);margin-bottom:12px}
+.explain p b{color:var(--ink);font-weight:700}
+.explain .lead{font-family:var(--mincho);font-size:16px;color:var(--ink);line-height:1.9;margin-bottom:14px}
+
+/* ---------- glossary ---------- */
+dl.gl{display:grid;grid-template-columns:150px 1fr;gap:0;border-top:1px solid var(--rule);margin:0}
+dl.gl dt{font-weight:700;font-size:13.5px;padding:11px 0;border-bottom:1px solid var(--rule)}
+dl.gl dt span{display:block;font-family:var(--mono);font-size:9.5px;color:var(--quiet);letter-spacing:.1em;font-weight:400}
+dl.gl dd{margin:0;padding:11px 0;border-bottom:1px solid var(--rule);font-size:13px;color:var(--ink2)}
+
+/* ---------- command ---------- */
+.cmd{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+pre.code{flex:1;margin:0;background:var(--ink);color:#E9EFEC;padding:16px 18px;font-family:var(--mono);font-size:12.5px;line-height:1.95;overflow-x:auto;min-width:260px}
+pre.code span{color:#8FB3AC}
+pre.code b{color:#F2A793;font-weight:400}
+.copy{border:1px solid var(--rule2);background:transparent;padding:0 14px;height:38px;font-family:var(--mono);font-size:11px;cursor:pointer}
+.copy:hover{border-color:var(--ink)}
+
+/* ---------- footer ---------- */
+footer{border-top:1px solid var(--rule2);padding:24px 0 44px;font-size:11.5px;color:var(--quiet);line-height:1.95}
+footer b{color:var(--ink2)}
+footer .src{font-family:var(--mono);font-size:10.5px}
+.warn{display:inline-block;border:1px solid var(--amber);color:var(--amber);background:var(--amber-s);padding:1px 7px;font-family:var(--mono);font-size:10px;margin-right:6px}
+
+@media(max-width:900px){
+  .q-grid{grid-template-columns:1fr;gap:24px}
+  .explain{grid-template-columns:1fr;gap:26px}
+  .wrap{padding:0 18px}
+  .mast-in{padding:12px 18px}
+  dl.gl{grid-template-columns:104px 1fr}
+  .onlyhtml{display:none}
+  .pastebox .side{flex:1 1 100%;flex-direction:row}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation-duration:.001s!important;transition-duration:.001s!important}
+}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="mast-in wrap">
+    <div>
+      <span class="eyebrow">情報Ⅰ ／ ネットワークとデータの活用</span>
+      <h1>パケットの通り道を、<em>見る。</em></h1>
+    </div>
+    <div class="mast-right">
+      <span class="onlyhtml">HTML 1 FILE</span>
+      <div class="status"><span class="dot" id="dot"></span><span id="statusText">待機中</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ================= query ================= -->
+<section class="query">
+  <div class="wrap q-grid">
+    <div>
+      <label class="lbl" for="host">宛先の URL ／ ホスト名</label>
+      <form class="field" id="form">
+        <span class="pfx">▸</span>
+        <input id="host" value="https://www.google.com" spellcheck="false" autocomplete="off" aria-describedby="qnote">
+        <button class="btn" id="run" type="submit">経路を調べる</button>
+      </form>
+      <div class="presets">
+        <span>例</span>
+        <button type="button" data-h="www.google.com">www.google.com</button>
+        <button type="button" data-h="www.yahoo.co.jp">www.yahoo.co.jp</button>
+        <button type="button" data-h="www.mext.go.jp">www.mext.go.jp</button>
+        <button type="button" data-h="www.kahoku.co.jp">www.kahoku.co.jp</button>
+        <button type="button" data-h="1.1.1.1">1.1.1.1</button>
+      </div>
+      <div class="opts">
+        <div><label for="speed">再生スピード</label>
+          <select id="speed">
+            <option value="1">標準</option>
+            <option value="2.2">速い</option>
+            <option value="0.45">じっくり</option>
+          </select>
+        </div>
+        <div><label for="dnsSel">DNS サーバ（DoH）</label>
+          <select id="dnsSel">
+            <option value="auto">自動（4系統を順に試す）</option>
+            <option value="cfw">Cloudflare 1.1.1.1（IP指定）</option>
+            <option value="cf">Cloudflare（ドメイン名）</option>
+            <option value="gg">Google 8.8.8.8</option>
+            <option value="sb">DNS.SB</option>
+          </select>
+        </div>
+      </div>
+      <p class="opts-note">名前解決はブラウザから外部へ問い合わせます。<b>アプリ内のプレビューで失敗する場合は、このページを新しいタブで開いて</b>から実行してください（IPアドレスを直接入力しても使えます）。</p>
+    </div>
+    <aside class="q-note" id="qnote">
+      <b>traceroute</b> は「TTL」という寿命を 1 から順に増やしたパケットを送り、
+      途中のルーターが返す <b>ICMP</b> の通知を集めて経路を推測します。
+      このHTMLはブラウザだけで動くため、<b>名前解決はブラウザから実測</b>し、
+      経路は <b>世界各地の計測地点から実際に traceroute を実行</b>して取得します（Globalping API）。
+      <span class="tiny">※ ブラウザ自身は ICMP を送れません（OSの権限が必要なため）／自分の回線の経路は「手元の結果を貼り付け」で</span>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= 01 DNS ================= -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">01</span><h2>名前解決 ― まず「名前」を「住所」に変える</h2><span class="hint">dns over https</span></div>
+    <div class="dnsline" id="dnsline">
+      <div class="dnschip"><small>入力</small><span id="dnsHost">www.google.com</span></div>
+      <span class="arw">→▶</span>
+      <div class="dnschip ip"><small id="dnsFamily">IPv4</small><span id="dnsIp">—</span></div>
+    </div>
+    <div class="dnsmeta" id="dnsMeta">まだ調べていません。上の「名前解決する」を押してください。</div>
+  </div>
+</section>
+
+<!-- ================= 02 runway ================= -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">02</span><h2>経路 ― TTL が尽きた場所から、ホップが分かる</h2><span class="hint">hop by hop</span></div>
+
+    <div class="srcbar">
+      <div class="seg" role="group" aria-label="経路データの出所">
+        <button type="button" id="segAuto" aria-pressed="true">自動取得</button>
+        <button type="button" id="segLib" aria-pressed="false">記録を見る・貼る</button>
+        <button type="button" id="segPaste" aria-pressed="false">手元の結果を貼り付け</button>
+        <button type="button" id="segSample" aria-pressed="false">サンプル</button>
+      </div>
+      <div class="locsel" id="locWrap">
+        <label class="lbl-inline" for="loc">計測地点</label>
+        <select id="loc">
+          <option value="Japan">日本</option>
+          <option value="Asia">アジア</option>
+          <option value="Europe">ヨーロッパ</option>
+          <option value="North America">北アメリカ</option>
+          <option value="Oceania">オセアニア</option>
+          <option value="World">世界各地（2地点）</option>
+        </select>
+      </div>
+      <span class="srcnote" id="srcNote">実際の traceroute の出力を貼り付けると、そのまま可視化します</span>
+    </div>
+
+    <div class="pastebox" id="pastePanel">
+      <div class="row">
+        <textarea id="pasteIn" spellcheck="false" placeholder="ここに traceroute / tracert の出力を貼り付け（Ctrl+V）
+例:
+traceroute to www.google.com (142.251.155.119), 64 hops max
+ 1  192.168.1.1 (192.168.1.1)  1.284 ms  1.112 ms  1.041 ms
+ 2  192.168.1.254 (192.168.1.254)  3.221 ms  3.040 ms  2.997 ms
+ 3  * * *
+ ..."></textarea>
+        <div class="side">
+          <button class="btn" type="button" id="parseBtn" style="height:38px">可視化する</button>
+          <button class="btn ghost" type="button" id="exampleBtn">記入例を入れる</button>
+          <button class="btn ghost" type="button" id="clearBtn">消す</button>
+        </div>
+      </div>
+      <div class="pastehint">
+        <b>手元での計測：</b> Windows は <code>tracert www.google.com</code>、macOS / Linux は <code>traceroute www.google.com</code>。
+        出てきた文字をそのままコピーして上の欄に貼り付けてください。<b>* * *</b> の行は「応答なし（ICMPを返さないルーター）」として表示します。
+      </div>
+    </div>
+
+    <div class="libpanel" id="libPanel">
+      <div class="libgrid">
+        <div class="liblist" id="libList" role="listbox" aria-label="取得済みの traceroute 記録"></div>
+        <div class="libview">
+          <div class="libhead">
+            <div>
+              <div class="libtitle" id="libTitle">www.google.com</div>
+              <div class="libsub" id="libSub">計測地点を選んでください</div>
+            </div>
+            <div class="libacts">
+              <button class="btn ghost" type="button" id="libCopy">テキストをコピー</button>
+              <select id="exportScope" aria-label="書き出す範囲">
+                <option value="all">全記録</option>
+                <option value="one">表示中の記録</option>
+              </select>
+              <button class="btn ghost" type="button" id="expCsv">CSV</button>
+              <button class="btn ghost" type="button" id="expTxt">テキスト</button>
+              <button class="btn" type="button" id="libShow" style="height:32px;padding:0 14px;font-size:12px">この経路を表示</button>
+            </div>
+          </div>
+          <pre class="libtext" id="libText" tabindex="0">左の一覧から記録を選ぶと、traceroute の生出力がここに表示されます。
+このテキストは選択してコピーでき、そのまま「手元の結果を貼り付け」欄やレポートに貼れます。</pre>
+          <div class="libfoot" id="libFoot"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="runway" id="runway">
+      <div class="lane" id="lane"></div>
+    </div>
+    <div class="runway-foot">
+      <div class="foot-left">
+        <div class="hud">TTL <b id="ttl">—</b></div>
+        <div class="legend">
+          <span><i class="lg-hop"></i>応答したルーター</span>
+          <span><i class="lg-to"></i>応答なし</span>
+          <span><i class="lg-re"></i>目的地</span>
+          <span><i class="lg-pk"></i>パケット</span>
+        </div>
+      </div>
+      <div class="readout" id="readout">ホップ数 0 ／ 最大 RTT —</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 table ================= -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">03</span><h2>ホップ一覧 ― 数字を読み取る</h2><span class="hint">rtt / network</span></div>
+    <div id="tableWrap">
+      <div class="empty">まだ経路データがありません。上の欄に結果を貼り付けるか、「サンプルで再生」を押してください。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 04 比較 ================= -->
+<section class="sec" id="secCompare">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">04</span><h2>比較 ― 班ごとの結果を並べる</h2><span class="hint">compare</span></div>
+    <div class="cmpbar">
+      <label class="filebtn" for="csvFile">CSVを読み込む
+        <input type="file" id="csvFile" accept=".csv,text/csv" multiple>
+      </label>
+      <button class="btn ghost" type="button" id="cmpFromLib">このページの記録を追加</button>
+      <button class="btn ghost" type="button" id="cmpExport">比較表をCSVで保存</button>
+      <button class="btn ghost" type="button" id="cmpClear">比較を空にする</button>
+      <span class="cmpnote" id="cmpNote">書き出した CSV をそのまま読み込めます（複数ファイル・ドラッグ＆ドロップ可）</span>
+    </div>
+    <div id="cmpDrop" class="cmpdrop">
+      <div class="dropinner"><b>ここに CSV をドロップ</b><span>「記録」「宛先」「TTL」「IPアドレス」の列があれば読み込めます</span></div>
+    </div>
+    <div id="cmpWrap">
+      <div class="empty">まだ比較する記録がありません。各班が書き出した CSV を読み込むか、「このページの記録を追加」を押してください。</div>
+    </div>
+    <p class="cmpfoot" id="cmpFoot"></p>
+  </div>
+</section>
+
+<!-- ================= 05 TTL ================= -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">05</span><h2>しくみ ― なぜ経路が分かるのか</h2><span class="hint">ttl = time to live</span></div>
+    <div class="explain">
+      <div>
+        <p class="lead">TTL は「あと何回ルーターを通れるか」を刻むカウンタです。</p>
+        <p>ルーターはパケットを受け取るたびに <b>TTL を 1 減らします</b>。0 になったら、そのパケットは
+        それ以上先へ進めず、<b>捨てて「時間超過（Time Exceeded）」を送信元に返します</b>。この返事を
+        ICMP といい、返してきたルーターの IP アドレスが分かります。</p>
+        <p>そこで TTL を 1、2、3 … と 1 ずつ増やして送れば、
+        <b>1 台目、2 台目、3 台目</b>のルーターが順に名乗り出てくれます。これが traceroute の正体です。</p>
+        <p style="margin-bottom:0">到達したときだけは「時間超過」ではなく <b>「ポート到達不能」</b>が返るので、
+        そこで計測を終えます。</p>
+      </div>
+      <div class="ttl-demo" aria-label="TTLとICMPの関係図">
+        <div class="ttl-row"><span class="ttl-lab">TTL = 1</span><span class="pkt"></span><span class="mini x">1</span><span class="back">◀ ICMP 時間超過 ①</span></div>
+        <div class="ttl-row"><span class="ttl-lab">TTL = 2</span><span class="pkt"></span><span class="mini">1</span><span class="mini x">2</span><span class="back">◀ ICMP 時間超過 ②</span></div>
+        <div class="ttl-row"><span class="ttl-lab">TTL = 3</span><span class="pkt"></span><span class="mini">1</span><span class="mini">2</span><span class="mini f">3</span><span class="back ok">▶ 目的地に到着</span></div>
+        <div class="ttl-row" style="border-bottom:0;color:var(--quiet);font-size:10px;padding-top:12px">
+          <span class="ttl-lab" style="width:auto">つまり</span>
+          <span>TTL を1つずつ増やすたびに、+1 ホップ先の正体が分かる</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 glossary ================= -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">06</span><h2>用語 ― レポートで使う言葉</h2><span class="hint">keywords</span></div>
+    <dl class="gl">
+      <dt>ホップ<span>HOP</span></dt><dd>ルーターを 1 台経由すること。ホップ数は「何台の機器を通ったか」の目安。</dd>
+      <dt>TTL<span>TIME TO LIVE</span></dt><dd>パケットの寿命。ルーターを通過するたびに 1 減り、0 で破棄される。</dd>
+      <dt>ICMP<span>INTERNET CONTROL MESSAGE PROTOCOL</span></dt><dd>エラーや診断の連絡用プロトコル。ping も traceroute もこれを使う。</dd>
+      <dt>RTT<span>ROUND TRIP TIME</span></dt><dd>往復の所要時間。ミリ秒（ms）で表す。遠いほど大きくなる。</dd>
+      <dt>ルーター<span>ROUTER</span></dt><dd>経路表を見て、パケットを次のネットワークへ転送する機器。</dd>
+      <dt>名前解決<span>DNS</span></dt><dd>www.google.com のような名前を、142.251.… のような IP アドレスに変換すること。</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ================= 07 command ================= -->
+<section class="sec sec-last">
+  <div class="wrap">
+    <div class="sec-head"><span class="num">07</span><h2>手元で実行する ― 同じことをコマンドで</h2><span class="hint">terminal</span></div>
+    <div class="cmd">
+      <pre class="code" id="cmdText"><span># macOS / Linux</span>
+traceroute www.google.com
+
+<span># Windows（コマンドプロンプト）</span>
+tracert www.google.com
+
+<span># 連続して計測し続ける（要 mtr）</span>
+mtr <b>--report</b> www.google.com</pre>
+      <button class="copy" id="copyBtn" type="button">コピー</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><b>データの出所</b>：<span class="src" id="srcLabel">未実行</span></div>
+    <div style="margin-top:6px"><span class="warn">注意</span>学校や会社のネットワークでは ICMP が遮断され、経路の一部が「応答なし」になります。それは故障ではなく、セキュリティ設定によるものです。</div>
+    <div style="margin-top:6px">このページは 1 枚の HTML ファイルだけで動きます（サーバー不要・インストール不要）。名前解決は DNS over HTTPS（Cloudflare / Google）、組織名の推定は ipwho.is を利用しています。計測値は環境によって変動します。</div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const S = {
+    host: "", destIp: "—", hops: [], geo: {}, speed: 1,
+    revealed: 0, playing: false, mode: "paste", source: "", dnsLabel: "", dnsMs: null,
+    fetched: [], libSel: 0, lastDone: null,
+    compare: [],
+
+  };
+
+  /* サンプル経路（教材用の固定データ。実測ではありません） */
+  const SAMPLE = [
+    { ttl: 1, ip: "192.168.1.1", rtts: [1.3, 1.1, 1.0], host: null },
+    { ttl: 2, ip: "192.168.1.254", rtts: [3.2, 3.0, 3.0], host: null },
+    { ttl: 3, ip: "60.34.16.1", rtts: [9.8, 9.6, 10.2], host: null },
+    { ttl: 4, ip: "60.34.16.5", rtts: [11.4, 11.1, 11.9], host: null },
+    { ttl: 5, ip: null, rtts: [], host: null },
+    { ttl: 6, ip: "103.16.181.21", rtts: [14.2, 14.0, 14.6], host: null },
+    { ttl: 7, ip: "103.16.181.58", rtts: [16.0, 15.8, 16.3], host: null },
+    { ttl: 8, ip: "142.250.46.122", rtts: [18.7, 18.4, 19.0], host: null },
+    { ttl: 9, ip: "209.85.242.20", rtts: [20.3, 20.1, 20.8], host: null },
+    { ttl: 10, ip: "142.251.155.119", rtts: [22.1, 22.0, 22.4], host: null },
+  ].map(h => ({ ...h, rtt: h.rtts.length ? Math.min(...h.rtts) : null }));
+
+  /* ---- この授業で実際に取得した traceroute 記録（check-host.net / 2026-12-14） ---- */
+  const TRACES = [{"id":"g-srb","dest":"www.google.com","country":"セルビア","city":"ベオグラード","node":"rs1.node.check-host.net","link":"https://check-host.net/check-report/5f47644ak745","hops":[{"ttl":1,"ip":"194.146.57.254","rtts":[0.21,0.43,0.22],"org":"mCloud doo","cc":"Serbia"},{"ttl":2,"ip":"10.4.11.3","rtts":[0.47,0.49,0.73],"org":"","cc":""},{"ttl":3,"ip":"87.245.229.166","rtts":[0.62,0.67,0.49],"org":"RETN Limited","cc":"Serbia"},{"ttl":4,"ip":"87.245.232.126","rtts":[4.89,4.99,4.88],"org":"RETN Limited","cc":"United Kingdom"},{"ttl":5,"ip":"74.125.51.214","rtts":[5.09,5.14,5.09],"org":"Google LLC","cc":"United States"},{"ttl":6,"ip":"142.251.154.119","rtts":[4.87,4.85,4.82],"org":"Google LLC","cc":"United States"}],"reached":true,"text":"traceroute to www.google.com (142.251.154.119), 30 hops max\n 1  194.146.57.254 (194.146.57.254)  0.21 ms  0.43 ms  0.22 ms\n 2  10.4.11.3 (10.4.11.3)  0.47 ms  0.49 ms  0.73 ms\n 3  87.245.229.166 (87.245.229.166)  0.62 ms  0.67 ms  0.49 ms\n 4  87.245.232.126 (87.245.232.126)  4.89 ms  4.99 ms  4.88 ms\n 5  74.125.51.214 (74.125.51.214)  5.09 ms  5.14 ms  5.09 ms\n 6  142.251.154.119 (142.251.154.119)  4.87 ms  4.85 ms  4.82 ms","cc":"RS"},{"id":"g-tur","dest":"www.google.com","country":"トルコ","city":"イスタンブール","node":"tr1.node.check-host.net","link":"https://check-host.net/check-report/5f47644ak745","hops":[{"ttl":1,"ip":"185.23.17.254","rtts":[0.08,0.09,0.09],"org":"Taynet Teknoloji Ticaret Limited Sirketi","cc":"Türkiye"},{"ttl":2,"ip":"10.253.253.101","rtts":[20.84,20.88,20.81],"org":"","cc":""},{"ttl":3,"ip":"10.255.251.1","rtts":[0.73,0.75,0.69],"org":"","cc":""},{"ttl":4,"ip":"10.34.99.0","rtts":[1.34,1.62,1.61],"org":"","cc":""},{"ttl":5,"ip":"212.68.52.69","rtts":[1.51,1.47,1.46],"org":"PremierDC Veri Merkezi Anonim Sirketi","cc":"Turkey"},{"ttl":6,"ip":"212.156.128.169","rtts":[1.98,1.98,2.02],"org":"TurkTelekom","cc":"Türkiye"},{"ttl":7,"ip":"81.212.209.244","rtts":[1.94,2.0,2.23],"org":"Turk Telekom A.S.","cc":"Turkey"},{"ttl":8,"ip":"81.212.217.102","rtts":[1.93,2.27,2.01],"org":"Turk Telekom A.S.","cc":"Turkey"},{"ttl":9,"ip":"81.212.213.76","rtts":[2.1,1.97,2.1],"org":"Turk Telekom A.S.","cc":"Turkey"}],"reached":false,"text":"traceroute to www.google.com (81.212.213.76), 30 hops max\n 1  185.23.17.254 (185.23.17.254)  0.08 ms  0.09 ms  0.09 ms\n 2  10.253.253.101 (10.253.253.101)  20.84 ms  20.88 ms  20.81 ms\n 3  10.255.251.1 (10.255.251.1)  0.73 ms  0.75 ms  0.69 ms\n 4  10.34.99.0 (10.34.99.0)  1.34 ms  1.62 ms  1.61 ms\n 5  212.68.52.69 (212.68.52.69)  1.51 ms  1.47 ms  1.46 ms\n 6  212.156.128.169 (212.156.128.169)  1.98 ms  1.98 ms  2.02 ms\n 7  81.212.209.244 (81.212.209.244)  1.94 ms  2.00 ms  2.23 ms\n 8  81.212.217.102 (81.212.217.102)  1.93 ms  2.27 ms  2.01 ms\n 9  81.212.213.76 (81.212.213.76)  2.10 ms  1.97 ms  2.10 ms","cc":"TR"},{"id":"g-ind","dest":"www.google.com","country":"インド","city":"ムンバイ","node":"in1.node.check-host.net","link":"https://check-host.net/check-report/5f47644ak745","hops":[{"ttl":1,"ip":"185.2.49.33","rtts":[0.13,0.12,0.1],"org":"Larus Media Group","cc":"United States"},{"ttl":2,"ip":"10.201.0.1","rtts":[2.4,2.29,2.27],"org":"","cc":""},{"ttl":3,"ip":"148.113.54.1","rtts":[0.69,0.79,0.71],"org":"OVHTECH R&D (INDIA) PRIVATE LIMITED","cc":"India"},{"ttl":4,"ip":"192.168.143.254","rtts":[2.44,2.32,2.28],"org":"","cc":""},{"ttl":5,"ip":"10.29.66.188","rtts":[0.84,0.91,0.79],"org":"","cc":""},{"ttl":6,"ip":"10.29.64.108","rtts":[2.66,2.7,2.62],"org":"","cc":""},{"ttl":7,"ip":"10.133.50.20","rtts":[2.86,0.88,0.89],"org":"","cc":""},{"ttl":8,"ip":"10.75.24.34","rtts":[0.75,0.65,2.45],"org":"","cc":""},{"ttl":9,"ip":"10.75.248.192","rtts":[3.63,4.75,4.73],"org":"","cc":""},{"ttl":10,"ip":"103.5.12.8","rtts":[5.85,7.48,4.25],"org":"OVH SAS","cc":"Hong Kong"},{"ttl":11,"ip":"10.200.4.7","rtts":[0.94,0.87,7.98],"org":"","cc":""},{"ttl":12,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":13,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":14,"ip":"121.240.1.42","rtts":[3.25,3.08,3.6],"org":"VSNL","cc":"India"},{"ttl":15,"ip":"142.251.152.119","rtts":[9.16,8.67,8.13],"org":"Google LLC","cc":"United States"}],"reached":true,"text":"traceroute to www.google.com (142.251.152.119), 30 hops max\n 1  185.2.49.33 (185.2.49.33)  0.13 ms  0.12 ms  0.10 ms\n 2  10.201.0.1 (10.201.0.1)  2.40 ms  2.29 ms  2.27 ms\n 3  148.113.54.1 (148.113.54.1)  0.69 ms  0.79 ms  0.71 ms\n 4  192.168.143.254 (192.168.143.254)  2.44 ms  2.32 ms  2.28 ms\n 5  10.29.66.188 (10.29.66.188)  0.84 ms  0.91 ms  0.79 ms\n 6  10.29.64.108 (10.29.64.108)  2.66 ms  2.70 ms  2.62 ms\n 7  10.133.50.20 (10.133.50.20)  2.86 ms  0.88 ms  0.89 ms\n 8  10.75.24.34 (10.75.24.34)  0.75 ms  0.65 ms  2.45 ms\n 9  10.75.248.192 (10.75.248.192)  3.63 ms  4.75 ms  4.73 ms\n10  103.5.12.8 (103.5.12.8)  5.85 ms  7.48 ms  4.25 ms\n11  10.200.4.7 (10.200.4.7)  0.94 ms  0.87 ms  7.98 ms\n12  *  *  *\n13  *  *  *\n14  121.240.1.42 (121.240.1.42)  3.25 ms  3.08 ms  3.60 ms\n15  142.251.152.119 (142.251.152.119)  9.16 ms  8.67 ms  8.13 ms","cc":"IN"},{"id":"y-isr","dest":"www.yahoo.co.jp","country":"イスラエル","city":"ネタニア","node":"il2.node.check-host.net","link":"https://check-host.net/check-report/5f4764fak9fb","hops":[{"ttl":1,"ip":"195.211.24.33","rtts":[0.31,0.34,0.33],"org":"CLOUD LEASE Ltd.","cc":"Israel"},{"ttl":2,"ip":"172.16.6.49","rtts":[0.93,1.1,1.17],"org":"","cc":""},{"ttl":3,"ip":"31.154.208.205","rtts":[1.13,1.08,1.25],"org":"Partnercom ISP","cc":"Israel"},{"ttl":4,"ip":"172.18.10.111","rtts":[1.45,21.39,21.38],"org":"","cc":""},{"ttl":5,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":6,"ip":"82.102.129.226","rtts":[39.82,58.95,55.06],"org":"Partner Communications Ltd.","cc":"Israel"},{"ttl":7,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":8,"ip":"89.149.130.25","rtts":[195.6,199.22,63.78],"org":"Tinet SpA","cc":"Germany"},{"ttl":9,"ip":"208.116.133.198","rtts":[192.36,186.3,62.92],"org":"GTT","cc":"United States"},{"ttl":10,"ip":"58.138.83.170","rtts":[207.46,198.66,130.45],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":11,"ip":"106.187.12.13","rtts":[323.65,140.44,287.67],"org":"KDDI","cc":"Japan"},{"ttl":12,"ip":"106.139.195.169","rtts":[308.48,289.45,148.26],"org":"KDDI","cc":"Japan"},{"ttl":13,"ip":"210.130.154.162","rtts":[297.51,307.89,316.14],"org":"IIJ Internet","cc":"Japan"},{"ttl":14,"ip":"27.86.32.10","rtts":[307.7,159.5],"org":"KDDI","cc":"Japan"},{"ttl":15,"ip":"111.108.12.174","rtts":[283.95,293.54,300.08],"org":"KDDI","cc":"Japan"},{"ttl":16,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":17,"ip":"154.54.1.210","rtts":[197.0,187.09],"org":"Cogent Communications","cc":"United States"},{"ttl":18,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":19,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":20,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":21,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":22,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":23,"ip":null,"rtts":[],"org":"","cc":""}],"reached":false,"text":"traceroute to www.yahoo.co.jp (?), 30 hops max\n 1  195.211.24.33 (195.211.24.33)  0.31 ms  0.34 ms  0.33 ms\n 2  172.16.6.49 (172.16.6.49)  0.93 ms  1.10 ms  1.17 ms\n 3  31.154.208.205 (31.154.208.205)  1.13 ms  1.08 ms  1.25 ms\n 4  172.18.10.111 (172.18.10.111)  1.45 ms  21.39 ms  21.38 ms\n 5  *  *  *\n 6  82.102.129.226 (82.102.129.226)  39.82 ms  58.95 ms  55.06 ms\n 7  *  *  *\n 8  89.149.130.25 (89.149.130.25)  195.60 ms  199.22 ms  63.78 ms\n 9  208.116.133.198 (208.116.133.198)  192.36 ms  186.30 ms  62.92 ms\n10  58.138.83.170 (58.138.83.170)  207.46 ms  198.66 ms  130.45 ms\n11  106.187.12.13 (106.187.12.13)  323.65 ms  140.44 ms  287.67 ms\n12  106.139.195.169 (106.139.195.169)  308.48 ms  289.45 ms  148.26 ms\n13  210.130.154.162 (210.130.154.162)  297.51 ms  307.89 ms  316.14 ms\n14  27.86.32.10 (27.86.32.10)  307.70 ms  159.50 ms\n15  111.108.12.174 (111.108.12.174)  283.95 ms  293.54 ms  300.08 ms\n16  *  *  *\n17  154.54.1.210 (154.54.1.210)  197.00 ms  187.09 ms\n18  *  *  *\n19  *  *  *\n20  *  *  *\n21  *  *  *\n22  *  *  *\n23  *  *  *","cc":"IL"},{"id":"y-irn","dest":"www.yahoo.co.jp","country":"イラン","city":"イスファハン","node":"ir2.node.check-host.net","link":"https://check-host.net/check-report/5f4764fak9fb","hops":[{"ttl":1,"ip":"195.182.38.254","rtts":[0.94,0.91,0.82],"org":"Padideh Sazan Poshtvar Co. PJS","cc":"Iran"},{"ttl":2,"ip":"172.24.211.37","rtts":[0.74,0.65,0.57],"org":"","cc":""},{"ttl":3,"ip":"192.168.1.1","rtts":[2.23,2.2,2.12],"org":"","cc":""},{"ttl":4,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":5,"ip":"10.201.176.169","rtts":[0.4,0.79,0.67],"org":"","cc":""},{"ttl":6,"ip":"10.202.7.122","rtts":[1.09,0.97,0.89],"org":"","cc":""},{"ttl":7,"ip":"193.251.154.203","rtts":[68.44,43.01,43.25],"org":"France Telecom","cc":"France"},{"ttl":8,"ip":"10.50.10.173","rtts":[127.28,110.97],"org":"","cc":""},{"ttl":9,"ip":"193.251.248.124","rtts":[77.13,69.09,67.74],"org":"France Telecom","cc":"France"},{"ttl":10,"ip":"58.138.83.186","rtts":[222.39],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":11,"ip":"58.138.88.113","rtts":[325.16],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":12,"ip":"58.138.81.66","rtts":[330.35,328.24],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":13,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":14,"ip":"129.250.5.209","rtts":[217.25,214.78,212.2],"org":"NTT America, Inc.","cc":"United States"},{"ttl":15,"ip":"168.143.229.22","rtts":[234.97,231.73],"org":"NTT America - Global IP Network","cc":"United States"},{"ttl":16,"ip":"58.138.88.125","rtts":[325.92,336.24],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":17,"ip":"58.138.106.154","rtts":[330.14,332.54],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":18,"ip":"210.130.135.130","rtts":[337.71,327.51],"org":"IIJ Internet","cc":"Japan"},{"ttl":19,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":20,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":21,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":22,"ip":null,"rtts":[],"org":"","cc":""}],"reached":false,"text":"traceroute to www.yahoo.co.jp (?), 30 hops max\n 1  195.182.38.254 (195.182.38.254)  0.94 ms  0.91 ms  0.82 ms\n 2  172.24.211.37 (172.24.211.37)  0.74 ms  0.65 ms  0.57 ms\n 3  192.168.1.1 (192.168.1.1)  2.23 ms  2.20 ms  2.12 ms\n 4  *  *  *\n 5  10.201.176.169 (10.201.176.169)  0.40 ms  0.79 ms  0.67 ms\n 6  10.202.7.122 (10.202.7.122)  1.09 ms  0.97 ms  0.89 ms\n 7  193.251.154.203 (193.251.154.203)  68.44 ms  43.01 ms  43.25 ms\n 8  10.50.10.173 (10.50.10.173)  127.28 ms  110.97 ms\n 9  193.251.248.124 (193.251.248.124)  77.13 ms  69.09 ms  67.74 ms\n10  58.138.83.186 (58.138.83.186)  222.39 ms\n11  58.138.88.113 (58.138.88.113)  325.16 ms\n12  58.138.81.66 (58.138.81.66)  330.35 ms  328.24 ms\n13  *  *  *\n14  129.250.5.209 (129.250.5.209)  217.25 ms  214.78 ms  212.20 ms\n15  168.143.229.22 (168.143.229.22)  234.97 ms  231.73 ms\n16  58.138.88.125 (58.138.88.125)  325.92 ms  336.24 ms\n17  58.138.106.154 (58.138.106.154)  330.14 ms  332.54 ms\n18  210.130.135.130 (210.130.135.130)  337.71 ms  327.51 ms\n19  *  *  *\n20  *  *  *\n21  *  *  *\n22  *  *  *","cc":"IR"},{"id":"y-rus","dest":"www.yahoo.co.jp","country":"ロシア","city":"サンクトペテルブルク","node":"ru3.node.check-host.net","link":"https://check-host.net/check-report/5f4764fak9fb","hops":[{"ttl":1,"ip":"80.87.205.48","rtts":[0.72,0.81,0.92],"org":"ArtPlanet LLC","cc":"Russia"},{"ttl":2,"ip":"80.87.205.241","rtts":[0.36,0.48,0.48],"org":"ArtPlanet LLC","cc":"Russia"},{"ttl":3,"ip":"10.2.8.1","rtts":[0.47,0.46,0.44],"org":"","cc":""},{"ttl":4,"ip":"62.152.42.201","rtts":[0.77,0.59,0.68],"org":"FILANCO-SPB-LLC","cc":"Russia"},{"ttl":5,"ip":"62.115.185.56","rtts":[10.58,10.63,10.63],"org":"Arelion Sweden AB","cc":"United States"},{"ttl":6,"ip":"62.115.115.246","rtts":[43.88,43.89],"org":"Telia Company AB","cc":"Sweden"},{"ttl":7,"ip":"62.115.127.22","rtts":[44.0,43.82,43.98],"org":"Telia Company AB","cc":"Germany"},{"ttl":8,"ip":"62.115.122.161","rtts":[55.64,55.53,55.31],"org":"Telia Company AB","cc":"United Kingdom"},{"ttl":9,"ip":"62.115.140.71","rtts":[42.26,42.13,41.92],"org":"Telia Company AB","cc":"United Kingdom"},{"ttl":10,"ip":"62.115.122.181","rtts":[41.97,41.87,41.89],"org":"Telia Company AB","cc":"United Kingdom"},{"ttl":11,"ip":"62.115.183.154","rtts":[41.84,186.0,191.85],"org":"Arelion Sweden AB","cc":"United Kingdom"},{"ttl":12,"ip":"58.138.88.129","rtts":[241.96,249.16,247.68],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":13,"ip":"58.138.102.110","rtts":[248.59,248.53,242.62],"org":"Internet Initiative Japan Inc.","cc":"Japan"},{"ttl":14,"ip":"210.130.154.162","rtts":[199.08,214.43,248.09],"org":"IIJ Internet","cc":"Japan"},{"ttl":15,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":16,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":17,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":18,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":19,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":20,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":21,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":22,"ip":null,"rtts":[],"org":"","cc":""},{"ttl":23,"ip":null,"rtts":[],"org":"","cc":""}],"reached":false,"text":"traceroute to www.yahoo.co.jp (?), 30 hops max\n 1  80.87.205.48 (80.87.205.48)  0.72 ms  0.81 ms  0.92 ms\n 2  80.87.205.241 (80.87.205.241)  0.36 ms  0.48 ms  0.48 ms\n 3  10.2.8.1 (10.2.8.1)  0.47 ms  0.46 ms  0.44 ms\n 4  62.152.42.201 (62.152.42.201)  0.77 ms  0.59 ms  0.68 ms\n 5  62.115.185.56 (62.115.185.56)  10.58 ms  10.63 ms  10.63 ms\n 6  62.115.115.246 (62.115.115.246)  43.88 ms  43.89 ms\n 7  62.115.127.22 (62.115.127.22)  44.00 ms  43.82 ms  43.98 ms\n 8  62.115.122.161 (62.115.122.161)  55.64 ms  55.53 ms  55.31 ms\n 9  62.115.140.71 (62.115.140.71)  42.26 ms  42.13 ms  41.92 ms\n10  62.115.122.181 (62.115.122.181)  41.97 ms  41.87 ms  41.89 ms\n11  62.115.183.154 (62.115.183.154)  41.84 ms  186.00 ms  191.85 ms\n12  58.138.88.129 (58.138.88.129)  241.96 ms  249.16 ms  247.68 ms\n13  58.138.102.110 (58.138.102.110)  248.59 ms  248.53 ms  242.62 ms\n14  210.130.154.162 (210.130.154.162)  199.08 ms  214.43 ms  248.09 ms\n15  *  *  *\n16  *  *  *\n17  *  *  *\n18  *  *  *\n19  *  *  *\n20  *  *  *\n21  *  *  *\n22  *  *  *\n23  *  *  *","cc":"RU"}];
+
+  const EXAMPLE_TEXT = `traceroute to www.google.com (142.251.155.119), 64 hops max, 52 byte packets
+ 1  192.168.1.1 (192.168.1.1)  1.284 ms  1.112 ms  1.041 ms
+ 2  192.168.1.254 (192.168.1.254)  3.221 ms  3.040 ms  2.997 ms
+ 3  ae-1.rt1.tokyo.jp (60.34.16.1)  9.812 ms  9.644 ms  10.203 ms
+ 4  ae-2.rt2.tokyo.jp (60.34.16.5)  11.402 ms  11.118 ms  11.901 ms
+ 5  * * *
+ 6  xe-0-0-0.hk1.jp (103.16.181.21)  14.211 ms  14.028 ms  14.612 ms
+ 7  xe-0-0-1.hk2.jp (103.16.181.58)  16.041 ms  15.812 ms  16.301 ms
+ 8  142.250.46.122 (142.250.46.122)  18.702 ms  18.441 ms  19.028 ms
+ 9  209.85.242.20 (209.85.242.20)  20.311 ms  20.102 ms  20.845 ms
+10  142.251.155.119 (142.251.155.119)  22.104 ms  21.988 ms  22.402 ms`;
+
+  /* ---------- status ---------- */
+  function setStatus(text, kind) {
+    $("#statusText").textContent = text;
+    $("#dot").className = "dot" + (kind ? " " + kind : "");
+  }
+
+  /* ---------- host normalize ---------- */
+  const isIP = s => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || /^[0-9a-f:]+$/i.test(s) && s.includes(":");
+
+  function normalizeHost(raw) {
+    let t = String(raw == null ? "" : raw).trim();
+    if (!t) throw new Error("URL またはホスト名を入力してください");
+    /* 全角の記号を半角へ（日本語入力のまま貼り付けた場合） */
+    t = t.replace(/[：]/g, ":").replace(/[／]/g, "/").replace(/[．]/g, ".")
+         .replace(/[＠]/g, "@").replace(/[？]/g, "?").replace(/[＃]/g, "#");
+    if (/[\s\u3000]/.test(t)) throw new Error("URL に空白が含まれています: " + raw);
+    /* ブラウザの URL パーサに任せる（日本語ドメイン→punycode、ポート除去、ユーザー情報の除去） */
+    try {
+      const u = new URL(/^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\//.test(t) ? t : "http://" + t);
+      if (u.hostname) return u.hostname.replace(/\.$/, "");
+    } catch (e) { /* 手動で分解する */ }
+    let s = t.replace(/^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\//, "");
+    if (s.startsWith("//")) s = s.slice(2);
+    s = s.split("/")[0].split("?")[0].split("#")[0];
+    if (s.includes("@")) s = s.split("@").pop();
+    if (s.startsWith("[")) s = s.slice(1, s.indexOf("]"));
+    else if ((s.match(/:/g) || []).length === 1) s = s.split(":")[0];
+    if (!s) throw new Error("ホスト名を読み取れませんでした: " + raw);
+    return s;
+  }
+
+  /* ---------- DNS over HTTPS（ブラウザで実際に引く） ---------- */
+  const DOH = {
+    cfw: { label: "Cloudflare 1.1.1.1", base: "https://1.1.1.1/dns-query", hdr: { accept: "application/dns-json" } },
+    cf: { label: "Cloudflare", base: "https://cloudflare-dns.com/dns-query", hdr: { accept: "application/dns-json" } },
+    gg: { label: "Google 8.8.8.8", base: "https://dns.google/resolve", hdr: {} },
+    sb: { label: "DNS.SB", base: "https://doh.sb/dns-query", hdr: { accept: "application/dns-json" } },
+  };
+
+  async function dohQuery(host, type, ch) {
+    const url = `${ch.base}?name=${encodeURIComponent(host)}&type=${type}`;
+    const res = await fetch(url, { headers: ch.hdr, cache: "no-store", referrerPolicy: "no-referrer" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    try { return JSON.parse(text); }
+    catch (e) { throw new Error("JSON 以外の応答"); }
+  }
+
+  /* 1つの DNS サーバで A を引き、CNAME が返ってきたら最大4回まで辿る */
+  async function resolveWith(host, ch) {
+    const t0 = performance.now();
+    let name = host;
+    const chain = [];
+    let A = [], recTtl = null;
+    for (let step = 0; step < 4; step++) {
+      const d = await dohQuery(name, "A", ch);
+      if (d.Status === 3) { const e = new Error("NXDOMAIN（そのドメインは存在しません）"); e.nx = true; throw e; }
+      const ans = d.Answer || [];
+      const arecs = ans.filter(r => r.type === 1).map(r => r.data);
+      const cn = ans.filter(r => r.type === 5);
+      if (cn.length) {
+        cn.forEach(r => {
+          const tgt = String(r.data).replace(/\.$/, "");
+          if (!chain.includes(tgt)) chain.push(tgt);
+        });
+      }
+      if (arecs.length) { A = arecs; recTtl = ans[ans.length - 1].TTL; break; }
+      const next = cn.length ? String(cn[cn.length - 1].data).replace(/\.$/, "") : null;
+      if (!next || next.toLowerCase() === name.toLowerCase()) break;
+      name = next;
+    }
+    let AAAA = [];
+    try {
+      const d6 = await dohQuery(host, "AAAA", ch);
+      AAAA = ((d6 && d6.Answer) || []).filter(r => r.type === 28).map(r => r.data);
+    } catch (e) { /* IPv6 は補助情報なので失敗しても続行 */ }
+    const ms = performance.now() - t0;
+    if (!A.length && AAAA.length) {
+      return { a: AAAA, aaaa: AAAA, cname: chain, recTtl, ms, label: ch.label, isV6: true };
+    }
+    if (!A.length) throw new Error("A レコードが返りませんでした");
+    return { a: A, aaaa: AAAA, cname: chain, recTtl, ms, label: ch.label };
+  }
+
+  async function resolve(host) {
+    if (isIP(host)) {
+      return { a: [host], aaaa: [], cname: [], recTtl: null, ms: 0, label: "IPアドレス直接指定", isIp: true };
+    }
+    const sel = $("#dnsSel").value;
+    const order = sel === "auto" ? ["cfw", "gg", "cf", "sb"] : [sel];
+    const errors = [];
+    for (const key of order) {
+      const ch = DOH[key];
+      if (!ch) continue;
+      try {
+        return await resolveWith(host, ch);
+      } catch (e) {
+        errors.push(`${ch.label}: ${e.message}`);
+        if (e.nx) break;     /* 存在しないドメインは他のサーバに聞いても同じ */
+      }
+    }
+    const err = new Error(errors.join(" ／ ") || "DNS を引けませんでした");
+    err.attempts = errors;
+    throw err;
+  }
+
+  /* ---------- ブラウザからの往復時間（目安） ---------- */
+  async function probeRtt(host) {
+    const out = [];
+    for (let i = 0; i < 3; i++) {
+      const ctl = new AbortController();
+      const to = setTimeout(() => ctl.abort(), 4500);
+      const t0 = performance.now();
+      try {
+        await fetch(`https://${host}/?_rtt=${Date.now()}${i}`, {
+          mode: "no-cors", cache: "no-store", signal: ctl.signal, redirect: "follow",
+        });
+        out.push(performance.now() - t0);
+      } catch (e) { /* 到達できなければ計測値なし */ }
+      clearTimeout(to);
+    }
+    if (!out.length) return null;
+    out.sort((x, y) => x - y);
+    return { min: out[0], mid: out[Math.floor(out.length / 2)], n: out.length };
+  }
+
+  /* ---------- 組織名（ipwho.is） ---------- */
+  async function geoLookup(ips) {
+    const uniq = [...new Set(ips.filter(Boolean))].slice(0, 16);
+    const out = {};
+    for (const ip of uniq) {
+      if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)/.test(ip)) continue;
+      try {
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), 4000);
+        const r = await fetch("https://ipwho.is/" + encodeURIComponent(ip), { signal: ctl.signal, cache: "force-cache" });
+        clearTimeout(to);
+        const j = await r.json();
+        if (j && j.success) {
+          out[ip] = {
+            org: (j.connection && (j.connection.org || j.connection.isp)) || j.org || j.isp || "",
+            isp: (j.connection && j.connection.isp) || "",
+            country: j.country || "", cc: j.country_code || "", city: j.city || "",
+          };
+        }
+      } catch (e) { /* 取れなくても致命的ではない */ }
+    }
+    return out;
+  }
+
+  /* ---------- traceroute 出力のパーサ ---------- */
+  function parseTrace(text) {
+    const hops = [];
+    const lines = String(text || "").split(/\r?\n/);
+    for (const rawLine of lines) {
+      const line = rawLine.replace(/\t/g, "  ");
+      const m = line.match(/^\s*(\d{1,2})[.\s|]/);
+      if (!m) continue;
+      const ttl = parseInt(m[1], 10);
+      if (!(ttl >= 1 && ttl <= 64)) continue;
+
+      const ipCands = (line.match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g) || [])
+        .filter(ip => ip.split(".").every(o => Number(o) <= 255));
+      const ip = ipCands.length ? ipCands[0] : null;
+
+      let host = null;
+      const hm = line.match(/^\s*\d+[.\s|]+\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*\(/);
+      if (hm && !/^\d+\.\d+\.\d+\.\d+$/.test(hm[1])) host = hm[1];
+
+      const rtts = [];
+      const re = /(<\s*)?([\d]+(?:[.,]\d+)?)\s*ms/gi;
+      let t;
+      while ((t = re.exec(line)) !== null) {
+        const v = parseFloat(t[2].replace(",", "."));
+        if (Number.isFinite(v)) rtts.push(t[1] ? Math.max(0.2, v / 2) : v);
+      }
+      if (!ip && !rtts.length) {
+        hops.push({ ttl, ip: null, host: null, rtts: [], rtt: null });
+        continue;
+      }
+      hops.push({
+        ttl, ip, host, rtts: rtts.slice(0, 3),
+        rtt: rtts.length ? Math.min(...rtts) : null,
+      });
+    }
+    const uniq = [];
+    for (const h of hops) if (!uniq.some(x => x.ttl === h.ttl)) uniq.push(h);
+    return uniq.sort((a, b) => a.ttl - b.ttl);
+  }
+
+  /* ---------- role inference ---------- */
+  function roleOf(hop, total, isLast) {
+    if (!hop.ip) return "応答なし";
+    if (isLast) return "目的地";
+    if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hop.ip)) {
+      return hop.ttl <= 2 ? "自宅・学校のルーター" : "LAN 内";
+    }
+    if (hop.ttl <= 4) return "プロバイダの入口";
+    return "経由ルーター";
+  }
+
+  /* ---------- render ---------- */
+  function gateHtml(h, i, total) {
+    const last = i === total - 1;
+    const isLast = last && h.ip;
+    const depth = h.rtt == null ? 0 : Math.min(1, h.rtt / 60);
+    const rttTxt = h.ip == null ? "応答なし" : (h.rtt == null ? "—" : (h.rtt < 10 ? h.rtt.toFixed(1) : Math.round(h.rtt)) + " ms");
+    const g = S.geo[h.ip] || {};
+    const org = (g.org || g.isp || "").replace(/^AS\d+\s*/, "").slice(0, 26);
+    const cls = ["gate", "hop", h.ip ? "pending" : "pending timeout"].join(" ");
+    return `<div class="${cls}" data-i="${h.ttl}">
+      <div class="rtt${h.rtt == null ? " none" : ""}">${esc(rttTxt)}</div>
+      <div class="rttbar"><i style="width:${Math.round(8 + depth * 92)}%"></i></div>
+      <div class="node">${h.ttl}</div>
+      <div class="ip">${esc(h.ip || "＊")}</div>
+      <div class="role">${esc(org || roleOf(h, total, isLast))}</div>
+    </div>`;
+  }
+
+  function laneHtml() {
+    const hops = S.hops;
+    const gaps = [];
+    const demoGap = hops.length ? "" : "<span>ここにルーターが並びます</span>";
+    const cells = hops.map((h, i) => gateHtml(h, i, hops.length)).join("");
+    return `<div class="gate origin">
+        <div class="rtt"></div><div class="rttbar"></div>
+        <div class="node">PC</div><div class="ip">この端末</div><div class="role">あなたの端末</div>
+      </div>${cells}
+      <div class="gap">${demoGap}</div>
+      <div class="gate dest">
+        <div class="rtt"></div><div class="rttbar"></div>
+        <div class="node">◎</div><div class="ip">${esc(S.destIp)}</div><div class="role">目的地</div>
+      </div>
+      <div class="packet" id="packet"></div>`;
+  }
+
+  function renderLane() {
+    const lane = $("#lane");
+    lane.innerHTML = laneHtml();
+    if (S.revealed) revealGates(S.revealed, false);
+    renderReadout();
+  }
+
+  function revealGates(count, animate) {
+    const gates = $$(".gate.hop", $("#lane"));
+    gates.forEach((g, i) => {
+      if (i < count) {
+        g.classList.remove("pending", "on");
+        if (!g.querySelector(".ip").textContent.trim() || g.querySelector(".ip").textContent === "＊") g.classList.add("timeout");
+        if (animate) { g.classList.add("on"); setTimeout(() => g.classList.remove("on"), 700); }
+      }
+    });
+    const dest = $(".gate.dest");
+    if (dest && count >= gates.length && gates.length) {
+      dest.classList.toggle("on", animate);
+      if (animate) setTimeout(() => dest.classList.remove("on"), 900);
+    }
+  }
+
+  function renderReadout() {
+    const hops = S.hops;
+    const rtts = hops.map(h => h.rtt).filter(v => typeof v === "number");
+    const miss = hops.filter(h => !h.ip).length;
+    const mx = rtts.length ? Math.max(...rtts) : null;
+    $("#readout").innerHTML =
+      `ホップ数 <b>${hops.length}</b> ／ 最大 RTT <b>${mx == null ? "—" : mx.toFixed(1) + " ms"}</b>` +
+      (miss ? ` ／ 応答なし <b>${miss}</b>` : "");
+  }
+
+  function renderTable() {
+    const wrap = $("#tableWrap");
+    const hops = S.hops.slice(0, S.revealed || S.hops.length);
+    if (!hops.length) {
+      wrap.innerHTML = `<div class="empty">まだ経路データがありません。上の欄に結果を貼り付けるか、「サンプルで再生」を押してください。</div>`;
+      return;
+    }
+    const total = S.hops.length;
+    const maxRtt = Math.max(1, ...S.hops.map(h => h.rtt || 0));
+    const rows = hops.map((h, i) => {
+      const g = S.geo[h.ip] || {};
+      const orgRaw = [g.org || g.isp, g.country].filter(Boolean).join(" ・ ");
+      const priv = h.ip && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h.ip);
+      const org = orgRaw || (priv ? "プライベートIP（LAN 内）" : "—");
+      const isLast = i === total - 1 && !!h.ip;
+      const seq = (h.rtts && h.rtts.length ? h.rtts : [h.rtt]);
+      const probes = seq.map(v => v == null
+        ? `<i class="miss"></i>`
+        : `<i style="height:${Math.max(3, Math.round(v / maxRtt * 13))}px"></i>`).join("");
+      const rtt = h.rtt == null ? `<span class="tag to">応答なし</span>`
+        : `${probes}<span>${h.rtt.toFixed(1)} ms</span>`;
+      const name = h.host ? `${esc(h.host)}<br><span style="color:var(--quiet);font-size:11px">${esc(h.ip || "")}</span>` : esc(h.ip || "＊ ＊ ＊");
+      return `<tr>
+        <td class="c-ttl">${h.ttl}</td>
+        <td class="c-ip">${name}</td>
+        <td class="c-rtt">${rtt}</td>
+        <td class="c-org">${esc(org)}</td>
+        <td class="c-role">${esc(roleOf(h, total, isLast))}${isLast ? ' <span class="tag ok">到達</span>' : ""}</td>
+      </tr>`;
+    }).join("");
+    wrap.innerHTML = `<table class="hops">
+      <thead><tr><th>#</th><th>IPアドレス / ホスト名</th><th>応答時間</th><th>ネットワーク / 組織</th><th>推定役割</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  }
+
+  /* ---------- animation ---------- */
+  async function play() {
+    if (!S.hops.length) return;
+    /* 再生中に別の経路が来たら、古い再生を打ち切って新しい方に切り替える */
+    const token = (S.playToken = (S.playToken || 0) + 1);
+    S.playing = true;
+    S.revealed = 0;
+    renderLane();
+    renderTable();
+    const lane = $("#lane");
+    const pk = $("#packet");
+    const cx = g => g.offsetLeft + g.offsetWidth / 2 - 7;
+    const gates = $$(".gate.hop", lane);
+    const origin = $(".gate.origin", lane);
+    $("#ttl").textContent = "1";
+    pk.style.transition = "none";
+    pk.style.left = cx(origin) + "px";
+    pk.style.opacity = "1";
+    await sleep(160 / S.speed);
+
+    for (let i = 0; i < gates.length; i++) {
+      const gate = gates[i];
+      const hop = S.hops[i];
+      const prev = i === 0 ? origin : gates[i - 1];
+      const dist = Math.max(1, cx(gate) - cx(prev));
+      const flow = Math.max(170, Math.min(760, 150 + dist * 1.15 + (hop.rtt || 0) * 4));
+      const dur = flow / S.speed;
+      $("#ttl").textContent = hop.ttl;
+      pk.style.transition = `left ${dur}ms cubic-bezier(.36,0,.28,1)`;
+      pk.style.left = cx(gate) + "px";
+      await sleep(dur);
+      pulseAt(lane, gate);
+      S.revealed = i + 1;
+      gate.classList.remove("pending");
+      if (!hop.ip) gate.classList.add("timeout");
+      gate.classList.add("on");
+      setTimeout(() => gate.classList.remove("on"), 620);
+      renderTable();
+      renderReadout();
+      if (gate.offsetLeft + gate.offsetWidth > lane.parentElement.scrollLeft + lane.parentElement.clientWidth - 120) {
+        lane.parentElement.scrollTo({ left: lane.parentElement.scrollLeft + 150, behavior: "smooth" });
+      }
+      $("#ttl").textContent = "0";
+      await sleep(140 / S.speed);
+      $("#ttl").textContent = String(hop.ttl);
+    }
+    const dest = $(".gate.dest", lane);
+    if (dest) {
+      pk.style.transition = `left ${240 / S.speed}ms ease-out`;
+      pk.style.left = cx(dest) + "px";
+      await sleep(240 / S.speed);
+      pulseAt(lane, dest);
+      dest.classList.add("on");
+    }
+    $("#ttl").textContent = "到達";
+    setTimeout(() => { pk.style.opacity = "0"; }, 300);
+    S.playing = false;
+    if (S.pendingRender) {
+      S.pendingRender = false;
+      S.revealed = S.hops.length;
+      renderLane();
+      revealGates(S.hops.length, false);
+      renderTable();
+    }
+    setStatus("完了", "ok");
+  }
+
+  function pulseAt(lane, gate) {
+    const p = document.createElement("div");
+    p.className = "pulse";
+    p.style.left = (gate.offsetLeft + gate.offsetWidth / 2 - 16) + "px";
+    p.style.top = "36px";
+    lane.appendChild(p);
+    setTimeout(() => p.remove(), 700);
+  }
+
+  /* ---------- data intake ---------- */
+  function scrollRunway() {
+    const el = $("#runway");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight - 40) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 900);
+  }
+
+  async function playActive() {    const node = S.nodes && S.nodes.get(S.active);
+    if (!node || !node.hops.length) return;
+    S.hops = node.hops;
+    S.revealed = 0;
+    renderLane();
+    renderTable();
+    renderReadout();
+    await play();
+  }
+
+  function syncDestIp() {
+    const last = [...(S.hops || [])].reverse().find(h => h.ip);
+    if (last) S.destIp = last.ip;
+  }
+
+  async function geoFill() {
+    const node = S.nodes && S.nodes.get(S.active);
+    if (!node || !node.hops.length) return;
+    S.hops = node.hops;
+    syncDestIp();
+    const geo = await geoLookup(node.hops.map(h => h.ip));
+    S.geo = { ...S.geo, ...geo };
+    S.hops = node.hops;
+    S.revealed = S.hops.length;
+    renderLane();
+    revealGates(S.hops.length, false);
+    renderTable();
+  }
+
+  function setData(hops, destIp, srcText) {
+    S.hops = hops;
+    S.revealed = 0;
+    if (destIp) S.destIp = destIp;
+    S.source = srcText;
+    $("#srcLabel").textContent = srcText;
+    renderLane();
+    renderTable();
+    setStatus("再生中…", "run");
+    return play();
+  }
+
+  async function enrich() {
+    const ips = S.hops.map(h => h.ip);
+    if (!ips.some(Boolean)) return;
+    const geo = await geoLookup(ips);
+    S.geo = { ...S.geo, ...geo };
+    if (S.playing) { S.pendingRender = true; return; }
+    renderLane();
+    S.revealed = S.hops.length;
+    revealGates(S.hops.length, false);
+    renderTable();
+  }
+
+  /* ---------- 01: 名前解決 + 往復時間 ---------- */
+  async function runLookup(host) {
+    setStatus("名前解決中…", "run");
+    $("#dnsIp").textContent = "…";
+    $("#dnsHost").textContent = host;
+    $("#dnsMeta").textContent = "DNS over HTTPS で問い合わせています…";
+    try {
+      const res = await resolve(host);
+      if (!S.hops.length) S.destIp = res.a[0];
+      $("#dnsFamily").textContent = res.isIp ? "IP" : (res.isV6 ? "IPv6" : "IPv4");
+      $("#dnsIp").textContent = res.a[0] + (res.a.length > 1 ? " ほか" + (res.a.length - 1) + "件" : "");
+      S.dnsLabel = res.label;
+      S.dnsMs = res.ms;
+      const bits = [];
+      if (res.isIp) {
+        bits.push("<b>IPアドレスが直接入力されました</b>（名前解決は不要）");
+      } else {
+        bits.push(`<b>${res.a.length}</b> 件の A レコード`);
+        if (res.cname.length) bits.push(`CNAME: ${esc(res.cname.join(" → "))}`);
+        if (res.recTtl != null) bits.push(`レコードの TTL <b>${res.recTtl}</b> 秒`);
+        if (res.aaaa.length) bits.push(`AAAA（IPv6）<b>${res.aaaa.length}</b> 件`);
+        bits.push(`DNS 応答 <b>${res.ms.toFixed(0)} ms</b>`);
+        bits.push(`使用 ${esc(res.label)}`);
+      }
+      $("#dnsMeta").innerHTML = bits.join(" ／ ");
+      if (!S.hops.length) renderLane();
+      setStatus("名前解決 完了", "ok");
+
+      if (!res.isIp) {
+        const r = await probeRtt(host);
+        if (r) {
+          $("#dnsMeta").innerHTML += ` ／ ブラウザからの往復 <b>${r.min.toFixed(0)}–${r.mid.toFixed(0)} ms</b>（${r.n}回中）`;
+        } else {
+          $("#dnsMeta").innerHTML += " ／ ブラウザからの往復は測れませんでした（接続拒否・遮断の可能性）";
+        }
+      }
+    } catch (e) {
+      $("#dnsIp").textContent = "—";
+      const attempts = (e.attempts || []).map(a => `<li>${esc(a)}</li>`).join("");
+      $("#dnsMeta").innerHTML =
+        `<span style="color:var(--amber)">名前解決に失敗しました。</span>${esc(e.message)}` +
+        (attempts ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:10.5px">${attempts}</ul>` : "") +
+        `<div style="margin-top:8px;line-height:1.9">` +
+        `<b>確かめること</b>：① このページを<b>新しいタブで直接開く</b>（アプリ内プレビューは外部通信を遮断することがあります）` +
+        `　② <code>DNS サーバ</code> を別のものに変えて再実行` +
+        `　③ IP アドレスを直接入力（例 <code>210.149.92.73</code>）` +
+        `　④ 手元で <code>nslookup ホスト名</code> を実行し、結果を下の貼り付け欄で使う` +
+        `</div>`;
+      setStatus("DNS 失敗", "err");
+    }
+  }
+
+  /* ---------- mode ---------- */
+  function setMode(m) {
+    S.mode = m;
+    $("#segAuto").setAttribute("aria-pressed", String(m === "auto"));
+    $("#segLib").setAttribute("aria-pressed", String(m === "lib"));
+    $("#segPaste").setAttribute("aria-pressed", String(m === "paste"));
+    $("#segSample").setAttribute("aria-pressed", String(m === "sample"));
+    $("#libPanel").classList.toggle("show", m === "lib");
+    $("#pastePanel").style.display = m === "paste" ? "" : "none";
+    $("#locWrap").style.display = m === "auto" ? "" : "none";
+    $("#srcNote").textContent = m === "auto"
+      ? "URLを入れて「経路を調べる」を押すと、計測地点から実際に traceroute を実行します"
+      : m === "lib"
+        ? "この授業で実際に計測した 6 本の記録です。表示・コピー・貼り付けができます"
+        : m === "paste"
+          ? "実際の traceroute の出力を貼り付けると、そのまま可視化します"
+          : "教材用の固定データです（実際の計測ではありません）";
+    if (m === "lib") renderLib();
+    if (m === "lib" && !S.hops.length && libAll().length) {
+      applyTrace(libAll()[S.libSel || 0], false);
+    }
+  }
+
+  /* ---------- 経路の自動取得（Globalping API） ---------- */
+  const GP = "https://api.globalping.io/v1/measurements";
+
+  async function gpCreate(host, loc) {
+    const body = {
+      type: "traceroute",
+      target: host,
+      limit: loc === "World" ? 2 : 1,
+      locations: [{ magic: loc === "World" ? "World" : loc }],
+    };
+    const res = await fetch(GP, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      let msg = "HTTP " + res.status;
+      try { const j = await res.json(); msg = j.message || j.error?.message || msg; } catch (e) { /* noop */ }
+      throw new Error(msg);
+    }
+    return await res.json();
+  }
+
+  async function gpPoll(id, onTick, firstDelay = 1600) {
+    const started = Date.now();
+    let last = null;
+    let wait = firstDelay;
+    while (Date.now() - started < 45000) {
+      await sleep(wait);
+      wait = 1600;
+      const res = await fetch(`${GP}/${id}`, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const d = await res.json();
+      last = d;
+      if (onTick) onTick(d, (Date.now() - started) / 1000);
+      if (d.status === "finished") return d;
+    }
+    if (last) return last;
+    throw new Error("計測が時間内に終わりませんでした");
+  }
+
+  function hopsFromGlobalping(result) {
+    const hops = [];
+    (result.hops || []).forEach((h, i) => {
+      const rtts = (h.timings || []).map(t => t.rtt).filter(v => typeof v === "number");
+      const ip = h.resolvedAddress || null;
+      hops.push({
+        ttl: i + 1,
+        ip,
+        host: h.resolvedHostname && h.resolvedHostname !== ip && !/^_/.test(h.resolvedHostname) ? h.resolvedHostname : null,
+        rtts: rtts.slice(0, 3).map(v => Math.round(v * 100) / 100),
+        rtt: rtts.length ? Math.min(...rtts) : null,
+      });
+    });
+    return hops;
+  }
+
+  async function fetchRoute(host) {
+    const loc = $("#loc").value;
+    const runBtn = $("#run");
+    if (runBtn) runBtn.disabled = true;
+    setStatus("経路を計測中…", "run");
+    $("#srcNote").textContent = `計測地点（${loc}）に traceroute を依頼しています…`;
+    try {
+      const seed = new URLSearchParams(location.search).get("seed");
+      let created, done;
+      if (seed) {
+        created = { id: seed };
+        done = await gpPoll(seed, (d, sec) => {
+          $("#srcNote").textContent = `結果を取得中… 経過 ${Math.round(sec)} 秒`;
+        }, 0);
+      } else {
+        created = await gpCreate(host, loc);
+        $("#srcNote").textContent = `計測中… 経過 0 秒（${loc}）`;
+        done = await gpPoll(created.id, (d, sec) => {
+          $("#srcNote").textContent = `計測中… 経過 ${Math.round(sec)} 秒（${loc}）`;
+        });
+      }
+      if (done.status !== "finished" && done.status !== "in-progress") {
+        throw new Error("計測に失敗しました（" + done.status + "）");
+      }
+      const results = (done.results || []).filter(r => r.result && (r.result.hops || []).length);
+      if (!results.length) throw new Error("ホップが返りませんでした");
+
+      S.nodes = S.nodes || new Map();
+      S.nodes.clear();
+      results.forEach((r, idx) => {
+        const p = r.probe || {};
+        const id = "gp" + idx;
+        S.nodes.set(id, {
+          id, hops: hopsFromGlobalping(r.result),
+          city: p.city || "", country: p.country || "", cc: (p.country || "").slice(0, 2),
+          network: p.network || "", asn: "AS" + (p.asn || ""),
+        });
+      });
+      S.active = "gp0";
+      S.revealed = 0;
+      S.geo = {};
+      S.destIp = (results[0].result.resolvedAddress || S.destIp || "—");
+      const p0 = results[0].probe || {};
+      S.source = "globalping";
+      $("#srcLabel").textContent =
+        `実測（Globalping: ${p0.city || ""} ${p0.country || ""} ${p0.network || ""} から計測）` +
+        ` ／ https://globalping.io?measurement=${done.id}`;
+      $("#srcNote").textContent =
+        `${p0.city || ""} ${p0.country || ""}（${p0.network || "—"}）から計測 ／ ${results[0].result.hops.length} ホップ`;
+      await geoFill();
+      addFetched(done, results);
+      setStatus("計測 完了", "ok");
+      $("#srcNote").textContent =
+        `${p0.city || ""} ${p0.country || ""}（${p0.network || "—"}）から計測 ／ ${results[0].result.hops.length} ホップ` +
+        ` ／ 「記録を見る・貼る」に保存しました`;
+      await playActive();
+    } catch (e) {
+      setStatus("経路の取得に失敗", "err");
+      $("#srcNote").innerHTML =
+        `自動取得に失敗しました（${esc(e.message)}）。` +
+        `<b>手元の結果を貼り付け</b>タブに切り替えると、自分の回線の経路を表示できます。`;
+    } finally {
+      if (runBtn) runBtn.disabled = false;
+    }
+  }
+  /* ---------- 実測記録ライブラリ（自動取得の履歴＋同梱の記録） ---------- */
+  const LIB_KEY = "infoI.traceroute.fetched.v1";
+
+  function libTextOf(t) { return t.text; }
+  function libAll() { return (S.fetched || []).concat(TRACES); }
+
+  function loadFetched() {
+    try {
+      const raw = localStorage.getItem(LIB_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      S.fetched = Array.isArray(arr) ? arr : [];
+    } catch (e) { S.fetched = []; }
+  }
+
+  function saveFetched() {
+    try { localStorage.setItem(LIB_KEY, JSON.stringify((S.fetched || []).slice(0, 12))); }
+    catch (e) { /* 保存できなくても表示は続行 */ }
+  }
+
+  function gpToText(dest, r) {
+    const raw = ((r.result && r.result.rawOutput) || "").trim();
+    if (raw) return raw;
+    const lines = [`traceroute to ${dest} (${(r.result && r.result.resolvedAddress) || "?"}), 30 hops max`];
+    hopsFromGlobalping(r.result).forEach(h => {
+      const t = h.rtts && h.rtts.length ? h.rtts.map(v => v.toFixed(3) + " ms").join("  ") : "* * *";
+      lines.push(`${String(h.ttl).padStart(2)}  ${h.ip ? (h.host ? h.host + " (" + h.ip + ")" : h.ip + " (" + h.ip + ")") : "*"}  ${t}`);
+    });
+    return lines.join("\n");
+  }
+
+  /* 自動取得した結果を「記録」に追加する */
+  function addFetched(done, results) {
+    const made = results.map((r, i) => {
+      const p = r.probe || {};
+      const hops = hopsFromGlobalping(r.result);
+      const lastIp = ([...hops].reverse().find(h => h.ip) || {}).ip || null;
+      const destIp = (r.result && r.result.resolvedAddress) || null;
+      return {
+        id: "src" + Date.now() + "_" + i,
+        dest: S.host || "",
+        city: p.city || "", country: p.country || "", cc: (p.country || "").slice(0, 2),
+        network: p.network || "",
+        node: [p.city, p.country, p.network, p.asn ? "AS" + p.asn : ""].filter(Boolean).join(" / "),
+        link: "https://globalping.io?measurement=" + done.id,
+        reached: !!(lastIp && destIp && lastIp === destIp),
+        fetchedAt: Date.now(),
+        builtin: false,
+        hops: hops.map(h => {
+          const g = (S.geo && S.geo[h.ip]) || {};
+          return { ttl: h.ttl, ip: h.ip, rtts: h.rtts, rtt: h.rtt,
+                   org: g.org || g.isp || "", cc: g.country || "" };
+        }),
+        text: gpToText(S.host || "", r),
+      };
+    });
+    S.fetched = made.concat(S.fetched || []).slice(0, 12);
+    saveFetched();
+    S.libSel = 0;
+    renderLib();
+  }
+
+  function renderLib() {
+    const list = libAll();
+    if (S.libSel == null || !list[S.libSel]) S.libSel = 0;
+    $("#libList").innerHTML = list.map((t, i) => `
+      <button class="libitem" type="button" role="option" data-i="${i}" aria-selected="${i === S.libSel}">
+        <span class="cc">${esc(t.cc || "··")}</span>
+        <span class="nm">${esc(t.city || t.country || "—")}<span>${t.builtin === false ? "自動取得 ・ " : ""}${esc(t.dest)} ・ ${t.hops.length} ホップ${t.reached ? " ・ 到達" : ""}</span></span>
+      </button>`).join("");
+    $$(".libitem", $("#libList")).forEach(b => b.onclick = () => {
+      S.libSel = Number(b.dataset.i);
+      renderLib();
+      applyTrace(libAll()[S.libSel], false);
+      scrollRunway();
+    });
+    const t = list[S.libSel];
+    if (!t) return;
+    $("#libTitle").textContent = `traceroute to ${t.dest}`;
+    $("#libSub").innerHTML =
+      `${esc(t.country)}・${esc(t.city)} から計測 ／ ${t.hops.length} ホップ ／ ` +
+      (t.reached ? '<span style="color:var(--teal)">目的地に到達</span>'
+                 : '<span style="color:var(--amber)">目的地には到達せず（*** で途切れる）</span>') +
+      (t.fetchedAt ? ` ／ ${new Date(t.fetchedAt).toLocaleString("ja-JP")} 取得` : " ／ 同梱の記録");
+    $("#libText").textContent = libTextOf(t);
+    const srcName = t.builtin === false ? "Globalping（自動取得）" : "check-host.net（同梱）";
+    const lines = String(t.text || "").trim().split("\n").length;
+    $("#libFoot").innerHTML =
+      `出所: ${srcName} の計測地点 <span>${esc(t.node || "")}</span><br>` +
+      `全 ${lines} 行 ／ 黒い枠内はスクロールできます ／ 「テキストをコピー」でそのまま貼り付けできます` +
+      ` ／ <a href="${esc(t.link)}" target="_blank" rel="noopener">記録ページ</a>` +
+      ((S.fetched || []).length
+        ? ` ／ <button type="button" id="libClear" class="libclear">自動取得の履歴を消す</button>`
+        : "");
+    const clr = $("#libClear");
+    if (clr) clr.onclick = () => { S.fetched = []; saveFetched(); S.libSel = 0; renderLib(); };
+  }
+
+  function libShowCurrent() {
+    const t = libAll()[S.libSel];
+    if (!t) return;
+    $("#pasteIn").value = libTextOf(t);
+    applyTrace(t, true);
+  }
+
+  function applyTrace(t, animate) {
+    const steps = parseTrace(libTextOf(t));
+    if (!steps.length) { setStatus("解析できませんでした", "err"); return; }
+    /* 記録に含まれる組織名をそのまま使う（再取得を待たずに表示できる） */
+    const geo = {};
+    t.hops.forEach(h => {
+      if (h.ip) geo[h.ip] = { org: h.org, isp: h.org, country: h.cc, cc: "" };
+    });
+    S.geo = geo;
+    S.hops = steps;
+    const lastIp = [...steps].reverse().find(h => h.ip);
+    if (lastIp) S.destIp = lastIp.ip;
+    S.revealed = steps.length;
+    syncDestIp();
+    const prov = t.builtin === false ? "Globalping"
+      : t.builtin === true ? "check-host.net"
+      : (t.source === "CSV" ? "CSV読み込み" : (t.source || "記録"));
+    $("#srcLabel").textContent =
+      `記録（${[t.city, t.country].filter(Boolean).join("・") || "計測地点不明"} から計測 / ${prov}` +
+      (t.link ? " " + t.link : "") + "）";
+    renderLane();
+    revealGates(steps.length, false);
+    renderTable();
+    renderReadout();
+    if (animate) play();
+    else setStatus("表示中", "ok");
+    enrich();
+  }
+
+  async function runSample() {
+    if (S.playing) { S.playing = false; await sleep(30); }
+    const host = (() => { try { return normalizeHost($("#host").value); } catch (e) { return "www.google.com"; } })();
+    S.destIp = "142.251.155.119";
+    S.geo = {};
+    S.nodes = new Map([["sample", { id: "sample", hops: SAMPLE.map(h => ({ ...h, rtts: [...h.rtts] })) }]]);
+    S.active = "sample";
+    S.hops = S.nodes.get("sample").hops;
+    S.revealed = 0;
+    S.source = "sample";
+    $("#srcLabel").textContent = "サンプルデータ（実際の計測ではありません）— " + host;
+    renderTable();
+    await play();
+  }
+
+  function runPaste() {
+    const text = $("#pasteIn").value;
+    if (!text.trim()) {
+      setStatus("入力が空です", "err");
+      $("#pasteIn").focus();
+      return;
+    }
+    const hops = parseTrace(text);
+    if (!hops.length) {
+      setStatus("解析できませんでした", "err");
+      $("#srcNote").textContent = "行頭の番号（1, 2, 3 …）を読み取れませんでした。traceroute / tracert の出力をそのまま貼り付けてください。";
+      return;
+    }
+    const lastIp = [...hops].reverse().find(h => h.ip);
+    setData(hops, lastIp ? lastIp.ip : S.destIp, "貼り付けた実測データ（" + hops.length + " ホップ）");
+    scrollRunway();
+    enrich();
+  }
+
+  /* ---------- events ---------- */
+  $("#form").addEventListener("submit", ev => {
+    ev.preventDefault();
+    let host;
+    try { host = normalizeHost($("#host").value); }
+    catch (e) { setStatus("入力エラー", "err"); $("#dnsMeta").textContent = e.message; return; }
+    S.host = host;
+    S.speed = parseFloat($("#speed").value) || 1;
+    runLookup(host);
+    if (S.mode === "auto") fetchRoute(host);
+    else if (S.mode === "sample") runSample();
+    document.querySelector(".sec:nth-of-type(3)").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  $$(".presets button").forEach(b => b.onclick = () => {
+    $("#host").value = b.dataset.h;
+    $("#form").dispatchEvent(new Event("submit", { cancelable: true }));
+  });
+
+  $("#segAuto").onclick = () => { setMode("auto"); if (S.host) fetchRoute(S.host); };
+  $("#segLib").onclick = () => setMode("lib");
+  $("#segPaste").onclick = () => setMode("paste");
+  $("#segSample").onclick = async () => { setMode("sample"); await runSample(); };
+  $("#libShow").onclick = libShowCurrent;
+  /* ---------- 書き出し（CSV / テキスト） ---------- */
+  function csvCell(v) {
+    const t = v == null ? "" : String(v);
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+
+  function exportRecords() {
+    const scope = $("#exportScope").value;
+    const list = libAll();
+    return scope === "one" ? [list[S.libSel]] : list;
+  }
+
+  function buildCsv(records) {
+    const head = ["記録", "宛先", "計測地点", "国", "ネットワーク", "取得日時", "宛先IP", "到達",
+                  "TTL", "IPアドレス", "ホスト名", "RTT1(ms)", "RTT2(ms)", "RTT3(ms)", "組織", "国(ホップ)"];
+    const rows = [head];
+    records.forEach((t, idx) => {
+      if (!t) return;
+      const when = t.fetchedAt ? new Date(t.fetchedAt).toLocaleString("ja-JP") : "同梱";
+      const destIp = (t.text.match(/\(([\d.]+)\)/) || [])[1] || "";
+      t.hops.forEach(h => {
+        const r = (h.rtts || []).slice(0, 3);
+        rows.push([
+          idx + 1, t.dest || "", t.city || "", t.country || "", t.network || "", when,
+          destIp, t.reached ? "到達" : "未到達",
+          h.ttl, h.ip || "", h.host || "",
+          r[0] == null ? "" : r[0], r[1] == null ? "" : r[1], r[2] == null ? "" : r[2],
+          h.org || "", h.cc || "",
+        ]);
+      });
+    });
+    return rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
+
+  function buildTxt(records) {
+    const out = [];
+    out.push("traceroute 計測記録");
+    out.push("書き出し: " + new Date().toLocaleString("ja-JP"));
+    out.push("件数: " + records.filter(Boolean).length);
+    out.push("");
+    records.forEach((t, i) => {
+      if (!t) return;
+      out.push("=".repeat(64));
+      out.push(`[${i + 1}] ${t.dest || ""}`);
+      out.push(`計測地点: ${[t.city, t.country].filter(Boolean).join(", ")}` +
+               (t.network ? ` ／ ${t.network}` : "") +
+               (t.fetchedAt ? ` ／ 取得 ${new Date(t.fetchedAt).toLocaleString("ja-JP")}` : " ／ 同梱の記録"));
+      out.push(`出所: ${t.builtin === false ? "Globalping（自動取得）" : "check-host.net（同梱）"} ／ ${t.link || ""}`);
+      out.push(`ホップ数: ${t.hops.length} ／ ${t.reached ? "目的地に到達" : "目的地には到達せず"}`);
+      out.push("-".repeat(64));
+      out.push(String(t.text || "").trim());
+      out.push("");
+    });
+    return out.join("\n");
+  }
+
+  function download(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    return url;
+  }
+
+  function expName(ext) {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+    const scope = $("#exportScope").value;
+    const host = scope === "one" ? "_" + String(libAll()[S.libSel]?.dest || "record").replace(/[^A-Za-z0-9.-]/g, "") : "";
+    return `traceroute${host}_${stamp}.${ext}`;
+  }
+
+  function flashExport(msg) {
+    const n = $("#libFoot");
+    if (!n) return;
+    const old = n.dataset.keep;
+    n.dataset.keep = n.innerHTML;
+    n.innerHTML = `${esc(msg)} ／ ダウンロードが始まらない場合は、ブラウザの設定で自動ダウンロードを許可してください`;
+    setTimeout(() => { if (n.dataset.keep) { n.innerHTML = n.dataset.keep; delete n.dataset.keep; } }, 4000);
+  }
+
+  $("#exporthandler_placeholder") && null;
+  document.addEventListener("click", ev => {
+    const id = ev.target && ev.target.id;
+    if (id !== "expCsv" && id !== "expTxt") return;
+    const records = exportRecords();
+    if (!records.length) return;
+    if (id === "expCsv") {
+      download(expName("csv"), "\ufeff" + buildCsv(records), "text/csv;charset=utf-8");
+      flashExport(`CSV を書き出しました（${records.length} 記録 ／ Excel でそのまま開けます）`);
+    } else {
+      download(expName("txt"), buildTxt(records), "text/plain;charset=utf-8");
+      flashExport(`テキストを書き出しました（${records.length} 記録）`);
+    }
+  });
+
+  $("#libCopy").onclick = async () => {
+    const txt = $("#libText").textContent;
+    try {
+      await navigator.clipboard.writeText(txt);
+      $("#libCopy").textContent = "コピーしました";
+      setTimeout(() => { $("#libCopy").textContent = "テキストをコピー"; }, 1600);
+    } catch (e) {
+      const r = document.createRange();
+      r.selectNodeContents($("#libText"));
+      const sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+      $("#libCopy").textContent = "選択しました（Ctrl+C）";
+      setTimeout(() => { $("#libCopy").textContent = "テキストをコピー"; }, 2000);
+    }
+  };
+  $("#parseBtn").onclick = runPaste;
+  $("#exampleBtn").onclick = () => {
+    $("#pasteIn").value = EXAMPLE_TEXT;
+    $("#pasteIn").focus();
+    setMode("paste");
+  };
+  $("#clearBtn").onclick = () => { $("#pasteIn").value = ""; $("#pasteIn").focus(); };
+  $("#speed").onchange = () => { S.speed = parseFloat($("#speed").value) || 1; };
+  $("#copyBtn").onclick = async () => {
+    const txt = $("#cmdText").innerText;
+    try { await navigator.clipboard.writeText(txt); $("#copyBtn").textContent = "コピーしました"; }
+    catch (e) { $("#copyBtn").textContent = "選択してコピー"; }
+    setTimeout(() => { $("#copyBtn").textContent = "コピー"; }, 1600);
+  };
+
+
+  /* ---------- 04 比較（CSV読み込み・班ごとの比較表） ---------- */
+  const CMP_KEY = "infoI.traceroute.compare.v1";
+
+  function parseCsvText(text) {
+    const src = String(text || "").replace(/^\uFEFF/, "");
+    const rows = [];
+    let row = [], cur = "", quoted = false;
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i];
+      if (quoted) {
+        if (c === '"') {
+          if (src[i + 1] === '"') { cur += '"'; i++; } else { quoted = false; }
+        } else cur += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\r") { /* 改行コードは無視 */ }
+      else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+      else cur += c;
+    }
+    if (cur.length || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(r => r.some(c => String(c).trim() !== ""));
+  }
+
+  function textFromHops(dest, destIp, hops) {
+    const lines = [`traceroute to ${dest || "?"} (${destIp || "?"}), 30 hops max`];
+    hops.forEach(h => {
+      const t = (h.rtts && h.rtts.length) ? h.rtts.map(v => Number(v).toFixed(2) + " ms").join("  ") : "* * *";
+      lines.push(`${String(h.ttl).padStart(2)}  ${h.ip ? (h.host ? h.host + " (" + h.ip + ")" : h.ip + " (" + h.ip + ")") : "*"}  ${t}`);
+    });
+    return lines.join("\n");
+  }
+
+  function recordsFromCsv(text, fileName) {
+    const rows = parseCsvText(text);
+    if (rows.length < 2) throw new Error("データ行がありません");
+    const head = rows[0].map(h => String(h).trim());
+    const idx = n => head.indexOf(n);
+    ["記録", "宛先", "TTL", "IPアドレス"].forEach(n => {
+      if (idx(n) < 0) throw new Error(`「${n}」列が見つかりません（このアプリのCSV書き出しを使ってください）`);
+    });
+    const get = (row, n) => { const i = idx(n); return i >= 0 ? String(row[i] || "").trim() : ""; };
+    const groups = new Map();
+    rows.slice(1).forEach(row => {
+      const k = get(row, "記録") || "1";
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(row);
+    });
+    const out = [];
+    const base = fileName ? fileName.replace(/\.csv$/i, "") : "CSV";
+    for (const [k, rs] of groups) {
+      const r0 = rs[0];
+      const hops = rs.map(row => {
+        const rtts = ["RTT1(ms)", "RTT2(ms)", "RTT3(ms)"]
+          .map(n => get(row, n)).filter(v => v !== "" && Number.isFinite(Number(v))).map(Number);
+        return {
+          ttl: Number(get(row, "TTL")) || 0,
+          ip: get(row, "IPアドレス") || null,
+          host: get(row, "ホスト名") || null,
+          rtts: rtts.slice(0, 3), rtt: rtts.length ? Math.min(...rtts) : null,
+          org: get(row, "組織"), cc: get(row, "国(ホップ)"),
+        };
+      }).filter(h => h.ttl > 0).sort((a, b) => a.ttl - b.ttl);
+      const dest = get(r0, "宛先"), destIp = get(r0, "宛先IP");
+      out.push({
+        id: "imp" + Math.random().toString(36).slice(2, 8),
+        label: `${base} #${k}`, dest, destIp,
+        city: get(r0, "計測地点"), country: get(r0, "国"), network: get(r0, "ネットワーク"),
+        when: get(r0, "取得日時"), reached: get(r0, "到達") === "到達",
+        hops, source: "CSV", text: textFromHops(dest, destIp, hops),
+      });
+    }
+    return out;
+  }
+
+  function fromLibraryRecord(t) {
+    return {
+      id: "lib" + Math.random().toString(36).slice(2, 8),
+      label: `${t.city || t.country || "記録"}（${t.dest}）`,
+      dest: t.dest, destIp: (String(t.text || "").match(/\(([\d.]+)\)/) || [])[1] || "",
+      city: t.city, country: t.country, network: t.network || "",
+      when: t.fetchedAt ? new Date(t.fetchedAt).toLocaleString("ja-JP") : "同梱",
+      reached: !!t.reached, hops: t.hops.slice(), source: t.builtin === false ? "自動取得" : "同梱",
+      text: t.text,
+    };
+  }
+
+  function cmpMetrics(r) {
+    const rtts = r.hops.map(h => h.rtt).filter(v => typeof v === "number");
+    const stops = r.hops.filter(h => !h.ip).length;
+    const orgs = [];
+    r.hops.forEach(h => {
+      const o = (h.org || "").trim();
+      if (!o) return;
+      if (!orgs.length || orgs[orgs.length - 1] !== o) orgs.push(o);
+    });
+    const countries = [...new Set(r.hops.map(h => h.cc).filter(Boolean))];
+    return {
+      hops: r.hops.length,
+      minRtt: rtts.length ? Math.min(...rtts) : null,
+      maxRtt: rtts.length ? Math.max(...rtts) : null,
+      stops, orgs, countries: countries.length,
+    };
+  }
+
+  function saveCompare() {
+    try { localStorage.setItem(CMP_KEY, JSON.stringify((S.compare || []).slice(0, 40))); }
+    catch (e) { /* 保存できなくても表示は続行 */ }
+  }
+
+  function loadCompare() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(CMP_KEY) || "[]");
+      S.compare = Array.isArray(arr) ? arr : [];
+    } catch (e) { S.compare = []; }
+  }
+
+  function renderCompare() {
+    const wrap = $("#cmpWrap");
+    const list = S.compare || [];
+    $("#cmpDrop").classList.toggle("hide", list.length > 0);
+    if (!list.length) {
+      wrap.innerHTML = `<div class="empty">まだ比較する記録がありません。各班が書き出した CSV を読み込むか、「このページの記録を追加」を押してください。</div>`;
+      $("#cmpFoot").innerHTML = "";
+      return;
+    }
+    const rows = list.map(r => ({ r, m: cmpMetrics(r) }));
+    const hopMin = Math.min(...rows.map(x => x.m.hops));
+    const hopMax = Math.max(...rows.map(x => x.m.hops));
+    const rttMax = Math.max(1, ...rows.map(x => x.m.maxRtt || 0));
+    const bestRtt = Math.min(...rows.filter(x => x.m.maxRtt != null).map(x => x.m.maxRtt));
+
+    wrap.innerHTML = `<div style="overflow-x:auto"><table class="cmp">
+      <thead><tr>
+        <th>班 ／ 記録</th><th>宛先</th><th>計測地点</th><th>ホップ</th><th>到達</th>
+        <th>最小RTT</th><th>最大RTT</th><th>応答なし</th><th>経由した組織</th><th>国</th><th></th>
+      </tr></thead>
+      <tbody>${rows.map(({ r, m }, i) => {
+        const hopCls = list.length > 1 ? (m.hops === hopMin ? "best" : (m.hops === hopMax && hopMin !== hopMax ? "worst" : "")) : "";
+        const rttCls = list.length > 1 && m.maxRtt != null ? (m.maxRtt === bestRtt ? "best" : "") : "";
+        const w = m.maxRtt ? Math.max(3, Math.round(Math.sqrt(m.maxRtt / rttMax) * 100)) : 0;
+        const path = m.orgs.slice(0, 3).join(" → ") + (m.orgs.length > 3 ? ` → ほか${m.orgs.length - 3}` : "");
+        return `<tr data-i="${i}">
+          <td class="c-lab"><input type="text" value="${esc(r.label)}" data-l="${i}" aria-label="班名"></td>
+          <td class="num">${esc(r.dest)}</td>
+          <td class="c-place">${esc([r.city, r.country].filter(Boolean).join("・") || "—")}${r.network ? `<br><span style="font-family:var(--mono);font-size:10px;color:var(--quiet)">${esc(r.network)}</span>` : ""}</td>
+          <td class="num ${hopCls}">${m.hops}</td>
+          <td>${r.reached ? '<span class="badge ok">到達</span>' : '<span class="badge ng">未到達</span>'}</td>
+          <td class="num">${m.minRtt == null ? "—" : m.minRtt.toFixed(1) + " ms"}</td>
+          <td class="num ${rttCls}">${m.maxRtt == null ? "—" : m.maxRtt.toFixed(1) + " ms"}<span class="bar"><i class="${m.maxRtt === bestRtt ? "" : "slow"}" style="width:${w}%"></i></span></td>
+          <td class="num">${m.stops}</td>
+          <td class="path">${esc(path || "—")}</td>
+          <td class="num">${m.countries}</td>
+          <td><button class="go" type="button" data-go="${i}">経路を見る</button></td>
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
+
+    $$("#cmpWrap input[data-l]").forEach(inp => {
+      inp.oninput = () => { S.compare[Number(inp.dataset.l)].label = inp.value; saveCompare(); };
+    });
+    $$("#cmpWrap button[data-go]").forEach(btn => {
+      btn.onclick = () => {
+        const r = S.compare[Number(btn.dataset.go)];
+        applyTrace(r, true);
+        scrollRunway();
+      };
+    });
+    const fastest = rows.filter(x => x.m.maxRtt != null).sort((a, b) => a.m.maxRtt - b.m.maxRtt)[0];
+    const shortest = rows.slice().sort((a, b) => a.m.hops - b.m.hops)[0];
+    $("#cmpFoot").innerHTML =
+      `記録 <b>${list.length}</b> 件 ／ ホップ数 <b>${hopMin}〜${hopMax}</b>` +
+      (shortest ? `（最短: ${esc(shortest.r.label)}）` : "") +
+      (fastest ? ` ／ 最大RTTが最小: <b>${fastest.m.maxRtt.toFixed(1)} ms</b>（${esc(fastest.r.label)}）` : "") +
+      ` ／ 班名は書き換えできます（自動保存）`;
+  }
+
+  async function addCsvFiles(files) {
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    let added = 0;
+    const errs = [];
+    for (const f of list) {
+      try {
+        const text = await f.text();
+        const recs = recordsFromCsv(text, f.name);
+        S.compare = (S.compare || []).concat(recs);
+        added += recs.length;
+      } catch (e) {
+        errs.push(`${f.name}: ${e.message}`);
+      }
+    }
+    saveCompare();
+    renderCompare();
+    $("#cmpNote").textContent = errs.length
+      ? `読み込み失敗 → ${errs.join(" ／ ")}`
+      : `${added} 件の記録を読み込みました（${list.length} ファイル）`;
+    if (added) $("#secCompare").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function compareCsv() {
+    const head = ["班", "宛先", "計測地点", "国", "ネットワーク", "取得日時", "ホップ数", "到達", "最小RTT(ms)", "最大RTT(ms)", "応答なし", "経由組織", "国数"];
+    const rows = [head];
+    (S.compare || []).forEach(r => {
+      const m = cmpMetrics(r);
+      rows.push([r.label, r.dest, r.city, r.country, r.network, r.when, m.hops,
+        r.reached ? "到達" : "未到達",
+        m.minRtt == null ? "" : m.minRtt.toFixed(2), m.maxRtt == null ? "" : m.maxRtt.toFixed(2),
+        m.stops, m.orgs.join(" → "), m.countries]);
+    });
+    return rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
+
+  const csvInput = $("#csvFile");
+  if (csvInput) csvInput.onchange = () => { addCsvFiles(csvInput.files); csvInput.value = ""; };
+  const drop = $("#cmpDrop");
+  const sec = $("#secCompare");
+  ["dragenter", "dragover"].forEach(ev => sec.addEventListener(ev, e => {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+    e.preventDefault(); drop.classList.add("over"); drop.classList.remove("hide");
+  }));
+  ["dragleave", "drop"].forEach(ev => sec.addEventListener(ev, e => {
+    if (ev === "drop") {
+      e.preventDefault();
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) addCsvFiles(e.dataTransfer.files);
+    }
+    drop.classList.remove("over");
+  }));
+  $("#cmpFromLib").onclick = () => {
+    const recs = libAll().map(fromLibraryRecord);
+    if (!recs.length) return;
+    S.compare = (S.compare || []).concat(recs);
+    saveCompare(); renderCompare();
+    $("#cmpNote").textContent = `${recs.length} 件を比較に追加しました`;
+  };
+  $("#cmpExport").onclick = () => {
+    if (!(S.compare || []).length) { $("#cmpNote").textContent = "比較する記録がありません"; return; }
+    download(expName("csv").replace(/^traceroute/, "compare"), "\ufeff" + compareCsv(), "text/csv;charset=utf-8");
+    $("#cmpNote").textContent = `比較表をCSVで保存しました（${S.compare.length} 件）`;
+  };
+  $("#cmpClear").onclick = () => {
+    S.compare = []; saveCompare(); renderCompare();
+    $("#cmpNote").textContent = "比較を空にしました";
+  };
+
+  /* ---------- boot ---------- */
+  loadFetched();
+  loadCompare();
+  renderCompare();
+  setMode("auto");
+  renderLane();
+  renderTable();
+  setStatus("待機中");
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("host")) {
+    const h0 = params.get("host");
+    $("#host").value = h0;
+    setTimeout(() => {
+      let host;
+      try { host = normalizeHost(h0); } catch (e) { return; }
+      S.host = host;
+      runLookup(host);
+      if (params.get("route") !== "0") fetchRoute(host);
+    }, 250);
+  } else if (params.get("static") === "1") {
+    // 印刷・スクリーンショット用の静止表示
+    S.hops = SAMPLE.map(h => ({ ...h }));
+    S.revealed = S.hops.length;
+    S.destIp = "142.251.155.119";
+    $("#dnsHost").textContent = "www.google.com";
+    $("#dnsIp").textContent = "142.251.155.119";
+    $("#dnsMeta").innerHTML = "<b>8</b> 件の A レコード ／ レコードの TTL <b>291</b> 秒 ／ AAAA（IPv6）<b>4</b> 件 ／ DNS 応答 <b>96 ms</b> ／ 使用 Cloudflare 1.1.1.1";
+    $("#srcLabel").textContent = "サンプルデータ（静止表示 — 実際の計測ではありません）";
+    renderLane(); revealGates(S.hops.length, false); renderTable();
+    const pk = $("#packet"), g = $(".gate.hop[data-i='4']");
+    if (pk && g) { pk.style.transition = "none"; pk.style.left = (g.offsetLeft + g.offsetWidth / 2 - 7) + "px"; pk.style.opacity = "1"; }
+    $("#ttl").textContent = "4";
+    setStatus("完了", "ok");
+  } else if (params.get("demo") === "1") {
+    setMode("sample");
+    setTimeout(() => { $("#host").value = "https://www.google.com"; runLookup("www.google.com"); runSample(); }, 300);
+  } else if (params.get("lib")) {
+    setMode("lib");
+    const want = params.get("lib");
+    const idx = libAll().findIndex(t => t.id === want);
+    S.libSel = idx >= 0 ? idx : 0;
+    renderLib();
+    if (params.get("play") === "1") {
+      setTimeout(() => { libShowCurrent(); $(".sec:nth-of-type(3)").scrollIntoView({ behavior: "smooth", block: "start" }); }, 200);
+    } else {
+      applyTrace(libAll()[S.libSel], false);
+    }
+  }
+})();
+</script>
+</body>
+</html>
